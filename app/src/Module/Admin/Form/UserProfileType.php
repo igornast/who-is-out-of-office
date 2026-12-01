@@ -23,6 +23,8 @@ class UserProfileType extends AbstractType
 {
     public function buildForm(FormBuilderInterface $builder, array $options): void
     {
+        $currentHolidayCalendar = $options['current_holiday_calendar'];
+
         $builder
             ->add('firstName', TextType::class, [
                 'empty_data' => '',
@@ -44,9 +46,11 @@ class UserProfileType extends AbstractType
                 'choice_label' => fn (HolidayCalendar $c) => $c->countryName,
                 'label' => 'crud.user_profile.field.holiday_calendar',
                 'placeholder' => 'crud.user_profile.field.holiday_calendar_placeholder',
+                'required' => false,
                 'query_builder' => fn (EntityRepository $er) => $er->createQueryBuilder('c')
-                    ->where('c.isActive = :active')
+                    ->where('c.isActive = :active OR c.id = :currentCalendarId')
                     ->setParameter('active', true)
+                    ->setParameter('currentCalendarId', $currentHolidayCalendar?->id->toString())
                     ->orderBy('c.countryName', 'ASC'),
             ])
             ->add('subdivisionCode', TextType::class, [
@@ -95,9 +99,11 @@ class UserProfileType extends AbstractType
     public function configureOptions(OptionsResolver $resolver): void
     {
         $resolver->setDefaults([
+            'current_holiday_calendar' => null,
             'data_class' => UserProfileDTO::class,
             'post_max_size_message' => UserProfileDTO::PROFILE_REQUEST_TOO_LARGE_MESSAGE,
             'translation_domain' => 'admin',
         ]);
+        $resolver->setAllowedTypes('current_holiday_calendar', ['null', HolidayCalendar::class]);
     }
 }

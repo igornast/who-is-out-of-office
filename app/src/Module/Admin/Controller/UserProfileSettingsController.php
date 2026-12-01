@@ -45,7 +45,9 @@ class UserProfileSettingsController extends AbstractController
         /** @var User $user */
         $user = $this->getUser();
         $dto = UserProfileDTO::fromUser($user);
-        $form = $this->createForm(UserProfileType::class, $dto);
+        $form = $this->createForm(UserProfileType::class, $dto, [
+            'current_holiday_calendar' => $user->holidayCalendar,
+        ]);
 
         $form->handleRequest($request);
         if ($form->isSubmitted() && $form->isValid()) {
@@ -66,7 +68,7 @@ class UserProfileSettingsController extends AbstractController
             $user->lastName = $dto->lastName;
             $user->workingDays = $dto->workingDays;
             $user->holidayCalendar = $dto->holidayCalendar;
-            $user->subdivisionCode = $dto->subdivisionCode;
+            $user->subdivisionCode = $dto->subdivisionCodeForSelectedCalendar();
             $user->birthDate = $dto->birthDate;
             $user->hasCelebrateWorkAnniversary = $dto->hasCelebrateWorkAnniversary;
             $user->isEmailNotificationsEnabled = $dto->isEmailNotificationsEnabled;

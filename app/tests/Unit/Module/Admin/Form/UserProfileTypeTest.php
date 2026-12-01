@@ -2,8 +2,13 @@
 
 declare(strict_types=1);
 
+use App\Infrastructure\Doctrine\Entity\HolidayCalendar;
 use App\Module\Admin\DTO\UserProfileDTO;
 use App\Module\Admin\Form\UserProfileType;
+use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\EntityRepository;
+use Doctrine\ORM\QueryBuilder;
+use Ramsey\Uuid\Uuid;
 use Symfony\Bridge\Doctrine\Form\Type\EntityType;
 use Symfony\Component\Form\Extension\Core\Type\CheckboxType;
 use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
@@ -23,7 +28,9 @@ it('configures data_class as UserProfileDTO with admin translation domain', func
 
     expect($resolved['data_class'])->toBe(UserProfileDTO::class)
         ->and($resolved['translation_domain'])->toBe('admin')
-        ->and($resolved['post_max_size_message'])->toBe(UserProfileDTO::PROFILE_REQUEST_TOO_LARGE_MESSAGE);
+        ->and($resolved['post_max_size_message'])->toBe(UserProfileDTO::PROFILE_REQUEST_TOO_LARGE_MESSAGE)
+        ->and($resolved)->toHaveKey('current_holiday_calendar')
+        ->and($resolved['current_holiday_calendar'])->toBeNull();
 });
 
 it('adds all expected fields with correct types', function (): void {
@@ -141,4 +148,82 @@ it('profileImageFile and removeProfileImage are not required', function (): void
 
     expect($fields['profileImageFile']['required'])->toBeFalse()
         ->and($fields['removeProfileImage']['required'])->toBeFalse();
+});
+
+it('holidayCalendar is optional', function (): void {
+    $fields = [];
+
+    $builder = mock(FormBuilderInterface::class);
+    $builder->allows('add')->andReturnUsing(
+        function (string $child, string $type, array $options = []) use (&$fields, $builder) {
+            $fields[$child] = $options;
+
+            return $builder;
+        }
+    );
+
+    $formType = new UserProfileType();
+    $resolver = new OptionsResolver();
+    $formType->configureOptions($resolver);
+    $formType->buildForm($builder, $resolver->resolve());
+
+    expect($fields['holidayCalendar'])->toHaveKey('required')
+        ->and($fields['holidayCalendar']['required'])->toBeFalse();
+});
+
+it('holidayCalendar lists active calendars and the current calendar even when inactive', function (): void {
+    $fields = [];
+
+    $builder = mock(FormBuilderInterface::class);
+    $builder->allows('add')->andReturnUsing(
+        function (string $child, string $type, array $options = []) use (&$fields, $builder) {
+            $fields[$child] = $options;
+
+            return $builder;
+        }
+    );
+
+    $formType = new UserProfileType();
+    $resolver = new OptionsResolver();
+    $formType->configureOptions($resolver);
+    $calendar = new HolidayCalendar(id: Uuid::uuid4(), countryCode: 'DE', countryName: 'Germany', isActive: false);
+    $formType->buildForm($builder, $resolver->resolve(['current_holiday_calendar' => $calendar]));
+
+    $repository = mock(EntityRepository::class);
+    $repository->expects('createQueryBuilder')->with('c')->andReturn(
+        new QueryBuilder(mock(EntityManagerInterface::class))->select('c')->from(HolidayCalendar::class, 'c')
+    );
+    $queryBuilder = $fields['holidayCalendar']['query_builder']($repository);
+
+    expect($queryBuilder->getDQL())->toContain('WHERE c.isActive = :active OR c.id = :currentCalendarId')
+        ->and($queryBuilder->getDQL())->toContain('ORDER BY c.countryName ASC')
+        ->and($queryBuilder->getParameter('active')->getValue())->toBeTrue()
+        ->and($queryBuilder->getParameter('currentCalendarId')->getValue())->toBe($calendar->id->toString());
+});
+
+it('holidayCalendar lists only active calendars when the user has none', function (): void {
+    $fields = [];
+
+    $builder = mock(FormBuilderInterface::class);
+    $builder->allows('add')->andReturnUsing(
+        function (string $child, string $type, array $options = []) use (&$fields, $builder) {
+            $fields[$child] = $options;
+
+            return $builder;
+        }
+    );
+
+    $formType = new UserProfileType();
+    $resolver = new OptionsResolver();
+    $formType->configureOptions($resolver);
+    $formType->buildForm($builder, $resolver->resolve(['current_holiday_calendar' => null]));
+
+    $repository = mock(EntityRepository::class);
+    $repository->expects('createQueryBuilder')->with('c')->andReturn(
+        new QueryBuilder(mock(EntityManagerInterface::class))->select('c')->from(HolidayCalendar::class, 'c')
+    );
+    $queryBuilder = $fields['holidayCalendar']['query_builder']($repository);
+
+    expect($queryBuilder->getDQL())->toContain('WHERE c.isActive = :active OR c.id = :currentCalendarId')
+        ->and($queryBuilder->getParameter('currentCalendarId')->getValue())->toBeNull();
 });
