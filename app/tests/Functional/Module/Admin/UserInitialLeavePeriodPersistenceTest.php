@@ -15,6 +15,7 @@ use Ramsey\Uuid\Uuid;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
+use Symfony\Contracts\Translation\TranslatorInterface;
 
 beforeEach(function (): void {
     self::bootKernel();
@@ -82,6 +83,7 @@ it('rolls back the real user insert when initial period creation fails', functio
         csrfTokenManager: mock(CsrfTokenManagerInterface::class),
         appSettingsFacade: mock(AppSettingsFacadeInterface::class),
         userFacade: $userFacade,
+        translator: mock(TranslatorInterface::class),
     );
     $user = createInitialPeriodTestUser();
 

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Infrastructure\Doctrine\Entity\User;
+use App\Module\Admin\DTO\UserProfileDTO;
 use App\Tests\_fixtures\ProfilePhotoFixture;
 use Doctrine\ORM\EntityManagerInterface;
 
@@ -22,6 +23,38 @@ afterEach(function (): void {
     ProfilePhotoFixture::cleanup();
 });
 
+it('shows the photo limit and the browser check on the admin user edit form', function (): void {
+    $crawler = $this->client->request('GET', sprintf('/app/dashboard/my-organization/%s/edit', $this->target->id->toString()));
+    $input = $crawler->filter('input[name="User[profileImageUrl][file]"]');
+    $help = $crawler->filterXPath('//div[contains(concat(" ", normalize-space(@class), " "), " form-widget ")][.//input[@name="User[profileImageUrl][file]"]]//small[contains(concat(" ", normalize-space(@class), " "), " form-help ")]');
+
+    expect($help->text())->toBe('JPEG, PNG or WebP. Max 15 MB.')
+        ->and($input->attr('data-controller'))->toBe('photo-size-limit')
+        ->and($input->attr('data-action'))->toBe('change->photo-size-limit#check:capture')
+        ->and($input->attr('data-photo-size-limit-max-bytes-value'))->toBe((string) UserProfileDTO::PROFILE_IMAGE_MAX_BYTES)
+        ->and($input->attr('data-photo-size-limit-message-value'))->toBe('This photo is too large. The maximum size is 15 MB.');
+});
+
+it('names the limit when the whole admin request is too large', function (): void {
+    $firstNameBefore = $this->target->firstName;
+    $profileImageUrlBefore = $this->target->profileImageUrl;
+    $crawler = $this->client->request('GET', sprintf('/app/dashboard/my-organization/%s/edit', $this->target->id->toString()));
+    $form = $crawler->selectButton('saveAndReturn')->form();
+    $form['User[firstName]'] = 'This name is not saved';
+    $this->client->submit($form, [], ['CONTENT_LENGTH' => 21_000_000]);
+
+    $this->entityManager->clear();
+    $reloadedUser = $this->entityManager->getRepository(User::class)->findOneBy(['email' => 'user@whoisooo.app']);
+    $message = 'Nothing was saved because the photo is larger than 15 MB. Choose a smaller photo and make your changes again.';
+
+    expect($this->client->getResponse()->getStatusCode())->toBe(422)
+        ->and($this->client->getCrawler()->filter('.global-invalid-feedback')->text())->toBe($message)
+        ->and(substr_count($this->client->getCrawler()->filter('body')->text(), $message))->toBe(1)
+        ->and($this->client->getResponse()->getContent())->not->toContain('The uploaded file was too large')
+        ->and($reloadedUser->firstName)->toBe($firstNameBefore)
+        ->and($reloadedUser->profileImageUrl)->toBe($profileImageUrlBefore);
+});
+
 it('rejects an oversized photo on the admin user edit form with the limit message', function (): void {
     $profileImageUrlBefore = $this->target->profileImageUrl;
     $crawler = $this->client->request('GET', sprintf('/app/dashboard/my-organization/%s/edit', $this->target->id->toString()));
@@ -35,7 +68,7 @@ it('rejects an oversized photo on the admin user edit form with the limit messag
     $content = $this->client->getResponse()->getContent();
 
     expect($this->client->getResponse()->getStatusCode())->toBe(422)
-        ->and(substr_count($content, 'This photo is too large. The maximum size is 15 MB.'))->toBe(1)
+        ->and(substr_count($this->client->getCrawler()->filter('body')->text(), 'This photo is too large. The maximum size is 15 MB.'))->toBe(1)
         ->and($content)->not->toContain('Allowed maximum size')
         ->and($reloadedUser)->toBeInstanceOf(User::class)
         ->and($reloadedUser->profileImageUrl)->toBe($profileImageUrlBefore);

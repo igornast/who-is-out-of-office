@@ -31,7 +31,9 @@ use Symfony\Component\ExpressionLanguage\Expression;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
+use Symfony\Component\Translation\TranslatableMessage;
 use Symfony\Component\Validator\Constraints as Assert;
+use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
  * @extends AppAbstractCrudController<User>
@@ -46,6 +48,7 @@ class UserCrudController extends AppAbstractCrudController
         private readonly CsrfTokenManagerInterface $csrfTokenManager,
         private readonly AppSettingsFacadeInterface $appSettingsFacade,
         private readonly UserFacadeInterface $userFacade,
+        private readonly TranslatorInterface $translator,
     ) {
     }
 
@@ -61,7 +64,8 @@ class UserCrudController extends AppAbstractCrudController
         return $crud
             ->setEntityLabelInSingular('crud.user.label.singular')
             ->setEntityLabelInPlural('crud.user.label.plural')
-            ->setPageTitle(Action::INDEX, 'crud.title.user');
+            ->setPageTitle(Action::INDEX, 'crud.title.user')
+            ->setFormOptions(['post_max_size_message' => UserProfileDTO::PROFILE_REQUEST_TOO_LARGE_MESSAGE]);
     }
 
     public function configureFilters(Filters $filters): Filters
@@ -145,6 +149,13 @@ class UserCrudController extends AppAbstractCrudController
                 maxSizeMessage: UserProfileDTO::PROFILE_IMAGE_TOO_LARGE_MESSAGE,
                 uploadIniSizeErrorMessage: UserProfileDTO::PROFILE_IMAGE_TOO_LARGE_MESSAGE,
             ))
+            ->setHelp(new TranslatableMessage('crud.user_profile.field.profile_image_help', ['%max_size%' => UserProfileDTO::PROFILE_IMAGE_MAX_SIZE_MB], 'admin'))
+            ->setHtmlAttributes([
+                'data-controller' => 'photo-size-limit',
+                'data-action' => 'change->photo-size-limit#check:capture',
+                'data-photo-size-limit-max-bytes-value' => UserProfileDTO::PROFILE_IMAGE_MAX_BYTES,
+                'data-photo-size-limit-message-value' => $this->translator->trans(UserProfileDTO::PROFILE_IMAGE_TOO_LARGE_MESSAGE, [], 'validators'),
+            ])
             ->onlyWhenUpdating();
 
         yield FormField::addColumn(9);

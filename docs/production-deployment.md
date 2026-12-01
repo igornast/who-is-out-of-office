@@ -264,8 +264,8 @@ docker compose -f docker-compose.prod.yml exec php chown www-data:www-data /var/
 
 Profile photos can now be up to 15 MB. The PHP limits ship in the image, so rebuild the images
 with `docker compose -f docker-compose.prod.yml up -d --build`. A plain restart keeps the old
-2M default. The profile page refuses photos over 15 MB in the browser. Uploads over 25 MB that
-skip that check (the admin user form, or browsers without JavaScript) still get nginx's 413 page.
+2M default. The profile page and the admin user form refuse photos over 15 MB in the browser.
+Uploads over 25 MB from browsers without JavaScript still get nginx's 413 page.
 
 Deactivated users can't log in, and an active session ends on the user's next request after
 deactivation. The `is_active` column was added without a backfill, so on older installs some
