@@ -446,6 +446,37 @@ body.ea .lr-form-card-body {
         margin-left: 0;
         margin-right: 0;
     }
+
+    /* -- Calendar filters: bottom sheet -- */
+    .cal-filter-bar .cal-multiselect-dropdown {
+        position: fixed;
+        top: auto;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        z-index: 120;
+        max-height: 60vh;
+        max-height: 60dvh;
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+        border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    }
+
+    .cal-filter-group-persons .cal-multiselect-dropdown {
+        height: 60vh;
+        height: 60dvh;
+    }
+
+    .cal-filter-bar .cal-multiselect-options {
+        flex: 1 1 auto;
+        min-height: 0;
+        max-height: none;
+        overscroll-behavior: contain;
+    }
+
+    .cal-filter-bar .cal-multiselect-option {
+        min-height: 44px;
+        padding: 10px 16px;
+    }
 }
 
 /* Dark mode overrides for bottom nav */
