@@ -17,7 +17,9 @@ use EasyCorp\Bundle\EasyAdminBundle\Field\ImageField;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
+use Symfony\Component\Translation\TranslatableMessage;
 use Symfony\Component\Validator\Constraints as Assert;
+use Symfony\Contracts\Translation\TranslatorInterface;
 
 beforeEach(function (): void {
     $this->roleTranslator = mock(RoleTranslator::class);
@@ -26,9 +28,22 @@ beforeEach(function (): void {
     $this->csrfTokenManager = mock(CsrfTokenManagerInterface::class);
     $this->appSettingsFacade = mock(AppSettingsFacadeInterface::class);
     $this->userFacade = mock(UserFacadeInterface::class);
+    $this->translator = mock(TranslatorInterface::class);
 });
 
+function adminProfilePhotoUploadField(UserCrudController $controller): ImageField
+{
+    foreach ($controller->configureFields(Crud::PAGE_EDIT) as $field) {
+        if ($field instanceof ImageField && null !== $field->getAsDto()->getCustomOption(ImageField::OPTION_UPLOAD_DIR)) {
+            return $field;
+        }
+    }
+
+    throw new RuntimeException('Admin profile photo upload field not found.');
+}
+
 it('limits admin profile photo uploads like the profile page', function (): void {
+    $this->translator->allows('trans')->andReturn('');
     $controller = new UserCrudController(
         roleTranslator: $this->roleTranslator,
         passwordHasher: $this->passwordHasher,
@@ -36,17 +51,10 @@ it('limits admin profile photo uploads like the profile page', function (): void
         csrfTokenManager: $this->csrfTokenManager,
         appSettingsFacade: $this->appSettingsFacade,
         userFacade: $this->userFacade,
+        translator: $this->translator,
     );
 
-    $uploadField = null;
-    foreach ($controller->configureFields(Crud::PAGE_EDIT) as $field) {
-        if ($field instanceof ImageField && null !== $field->getAsDto()->getCustomOption(ImageField::OPTION_UPLOAD_DIR)) {
-            $uploadField = $field;
-            break;
-        }
-    }
-
-    expect($uploadField)->toBeInstanceOf(ImageField::class);
+    $uploadField = adminProfilePhotoUploadField($controller);
 
     $constraints = $uploadField->getAsDto()->getCustomOption(ImageField::OPTION_FILE_CONSTRAINTS);
     $imageConstraint = array_find($constraints, fn (mixed $constraint): bool => $constraint instanceof Assert\Image);
@@ -56,6 +64,49 @@ it('limits admin profile photo uploads like the profile page', function (): void
         ->and($imageConstraint->mimeTypes)->toBe(UserProfileDTO::PROFILE_IMAGE_MIME_TYPES)
         ->and($imageConstraint->maxSizeMessage)->toBe(UserProfileDTO::PROFILE_IMAGE_TOO_LARGE_MESSAGE)
         ->and($imageConstraint->uploadIniSizeErrorMessage)->toBe(UserProfileDTO::PROFILE_IMAGE_TOO_LARGE_MESSAGE);
+});
+
+it('tells the admin the photo limit and checks it in the browser', function (): void {
+    $this->translator->allows('trans')
+        ->with(UserProfileDTO::PROFILE_IMAGE_TOO_LARGE_MESSAGE, [], 'validators')
+        ->andReturn('This photo is too large. The maximum size is 15 MB.');
+    $field = adminProfilePhotoUploadField(new UserCrudController(
+        roleTranslator: $this->roleTranslator,
+        passwordHasher: $this->passwordHasher,
+        urlGenerator: $this->urlGenerator,
+        csrfTokenManager: $this->csrfTokenManager,
+        appSettingsFacade: $this->appSettingsFacade,
+        userFacade: $this->userFacade,
+        translator: $this->translator,
+    ))->getAsDto();
+    $help = $field->getHelp();
+
+    expect($help)->toBeInstanceOf(TranslatableMessage::class)
+        ->and($help->getMessage())->toBe('crud.user_profile.field.profile_image_help')
+        ->and($help->getParameters())->toBe(['%max_size%' => UserProfileDTO::PROFILE_IMAGE_MAX_SIZE_MB])
+        ->and($help->getDomain())->toBe('admin')
+        ->and($field->getFormTypeOption('attr'))->toMatchArray([
+            'data-controller' => 'photo-size-limit',
+            'data-action' => 'change->photo-size-limit#check:capture',
+            'data-photo-size-limit-max-bytes-value' => UserProfileDTO::PROFILE_IMAGE_MAX_BYTES,
+            'data-photo-size-limit-message-value' => 'This photo is too large. The maximum size is 15 MB.',
+        ])
+        ->and($field->getFormTypeOption('attr'))->not->toHaveKey('data-photo-size-limit-errors-id-value');
+});
+
+it('names the limit when the whole admin request is too large', function (): void {
+    $crudDto = new UserCrudController(
+        roleTranslator: $this->roleTranslator,
+        passwordHasher: $this->passwordHasher,
+        urlGenerator: $this->urlGenerator,
+        csrfTokenManager: $this->csrfTokenManager,
+        appSettingsFacade: $this->appSettingsFacade,
+        userFacade: $this->userFacade,
+        translator: $this->translator,
+    )->configureCrud(Crud::new())->getAsDto();
+
+    expect($crudDto->getEditFormOptions()->get('post_max_size_message'))->toBe(UserProfileDTO::PROFILE_REQUEST_TOO_LARGE_MESSAGE)
+        ->and($crudDto->getNewFormOptions()->get('post_max_size_message'))->toBe(UserProfileDTO::PROFILE_REQUEST_TOO_LARGE_MESSAGE);
 });
 
 it('uses defaultAnnualAllowance from settings when creating a new user', function (): void {
@@ -68,6 +119,7 @@ it('uses defaultAnnualAllowance from settings when creating a new user', functio
         csrfTokenManager: $this->csrfTokenManager,
         appSettingsFacade: $this->appSettingsFacade,
         userFacade: $this->userFacade,
+        translator: $this->translator,
     );
 
     $user = $controller->createEntity(User::class);
@@ -103,6 +155,7 @@ it('persists a new user and opens its initial period atomically', function (): v
         csrfTokenManager: $this->csrfTokenManager,
         appSettingsFacade: $this->appSettingsFacade,
         userFacade: $this->userFacade,
+        translator: $this->translator,
     );
 
     $controller->persistEntity($entityManager, $user);
@@ -138,6 +191,7 @@ it('adds the user role to an administrator before persisting', function (): void
         csrfTokenManager: $this->csrfTokenManager,
         appSettingsFacade: $this->appSettingsFacade,
         userFacade: $this->userFacade,
+        translator: $this->translator,
     );
 
     $controller->persistEntity($entityManager, $user);
@@ -175,6 +229,7 @@ it('stores only the user role when no role was selected for a new user', functio
         csrfTokenManager: $this->csrfTokenManager,
         appSettingsFacade: $this->appSettingsFacade,
         userFacade: $this->userFacade,
+        translator: $this->translator,
     );
 
     $controller->persistEntity($entityManager, $user);
@@ -209,6 +264,7 @@ it('stores only the user role when every checkbox was cleared on update', functi
         csrfTokenManager: $this->csrfTokenManager,
         appSettingsFacade: $this->appSettingsFacade,
         userFacade: $this->userFacade,
+        translator: $this->translator,
     );
 
     $controller->updateEntity($entityManager, $user);
@@ -240,6 +296,7 @@ it('does not duplicate the user role on update', function (): void {
         csrfTokenManager: $this->csrfTokenManager,
         appSettingsFacade: $this->appSettingsFacade,
         userFacade: $this->userFacade,
+        translator: $this->translator,
     );
 
     $controller->updateEntity($entityManager, $user);
@@ -271,6 +328,7 @@ it('keeps the stored roles a plain list when a duplicate comes before the user r
         csrfTokenManager: $this->csrfTokenManager,
         appSettingsFacade: $this->appSettingsFacade,
         userFacade: $this->userFacade,
+        translator: $this->translator,
     );
 
     $controller->updateEntity($entityManager, $user);
@@ -289,6 +347,7 @@ it('schedules the first balance reset for 1 January next year when creating a ne
         csrfTokenManager: $this->csrfTokenManager,
         appSettingsFacade: $this->appSettingsFacade,
         userFacade: $this->userFacade,
+        translator: $this->translator,
     );
 
     $user = $controller->createEntity(User::class);
@@ -323,6 +382,7 @@ it('rolls back the user insert when initial period creation fails', function ():
         csrfTokenManager: $this->csrfTokenManager,
         appSettingsFacade: $this->appSettingsFacade,
         userFacade: $this->userFacade,
+        translator: $this->translator,
     );
 
     expect(fn () => $controller->persistEntity($entityManager, $user))->toThrow(RuntimeException::class, 'boom');
@@ -354,6 +414,7 @@ it('joins an existing transaction without committing it', function (): void {
         csrfTokenManager: $this->csrfTokenManager,
         appSettingsFacade: $this->appSettingsFacade,
         userFacade: $this->userFacade,
+        translator: $this->translator,
     );
 
     $controller->persistEntity($entityManager, $user);
@@ -389,6 +450,7 @@ it('adds the user role before joining an existing transaction', function (): voi
         csrfTokenManager: $this->csrfTokenManager,
         appSettingsFacade: $this->appSettingsFacade,
         userFacade: $this->userFacade,
+        translator: $this->translator,
     );
 
     $controller->persistEntity($entityManager, $user);
@@ -422,6 +484,7 @@ it('leaves rollback to the owner of an existing transaction', function (): void 
         csrfTokenManager: $this->csrfTokenManager,
         appSettingsFacade: $this->appSettingsFacade,
         userFacade: $this->userFacade,
+        translator: $this->translator,
     );
 
     expect(fn () => $controller->persistEntity($entityManager, $user))->toThrow(RuntimeException::class, 'boom');

@@ -23,11 +23,16 @@ afterEach(function (): void {
 });
 
 it('shows the real limit in the photo hint', function (): void {
+    $input = $this->crawler->filter('.profile-avatar-file-input');
+
     expect($this->crawler->filter('.profile-avatar-hint')->text())->toContain('Max 15 MB')
-        ->and($this->crawler->filter('.profile-avatar-file-input')->attr('data-too-large-message'))
-        ->toBe('This photo is too large. The maximum size is 15 MB.')
-        ->and($this->crawler->filter('.profile-avatar-file-input')->attr('data-max-bytes'))
-        ->toBe((string) UserProfileDTO::PROFILE_IMAGE_MAX_BYTES);
+        ->and($input->attr('data-controller'))->toBe('photo-size-limit')
+        ->and($input->attr('data-action'))->toBe('change->photo-size-limit#check:capture')
+        ->and($input->attr('data-photo-size-limit-max-bytes-value'))->toBe((string) UserProfileDTO::PROFILE_IMAGE_MAX_BYTES)
+        ->and($input->attr('data-photo-size-limit-message-value'))->toBe('This photo is too large. The maximum size is 15 MB.')
+        ->and($input->attr('data-photo-size-limit-errors-id-value'))->toBe('profile-image-errors')
+        ->and($input->attr('data-max-bytes'))->toBeNull()
+        ->and($input->attr('data-too-large-message'))->toBeNull();
 });
 
 it('shows why an oversized photo was rejected next to the photo', function (): void {
