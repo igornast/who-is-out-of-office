@@ -61,4 +61,9 @@ class UserProfileDTO
     {
         return self::REMOVE_IMAGE_FLAG === $this->removeProfileImage && null === $this->profileImageFile;
     }
+
+    public function subdivisionCodeForSelectedCalendar(): ?string
+    {
+        return null === $this->holidayCalendar ? null : $this->subdivisionCode;
+    }
 }

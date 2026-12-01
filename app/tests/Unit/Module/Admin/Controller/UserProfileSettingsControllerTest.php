@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Infrastructure\Doctrine\Entity\HolidayCalendar;
 use App\Infrastructure\Doctrine\Entity\User;
 use App\Module\Admin\Controller\UserProfileSettingsController;
 use App\Shared\Facade\AppSettingsFacadeInterface;
@@ -60,8 +61,9 @@ beforeEach(function (): void {
     $this->form->allows('createView')->andReturn(mock(FormView::class));
 
     $formFactory = mock(FormFactoryInterface::class);
-    $formFactory->allows('create')->andReturnUsing(function (string $type, mixed $data) {
+    $formFactory->allows('create')->andReturnUsing(function (string $type, mixed $data = null, array $options = []) {
         $this->capturedDto = $data;
+        $this->capturedOptions = $options;
 
         return $this->form;
     });
@@ -128,6 +130,7 @@ it('maps isEmailNotificationsEnabled from DTO to entity on form submit', functio
 
 it('maps subdivisionCode from DTO to entity on form submit', function (): void {
     $this->form->allows('handleRequest')->andReturnUsing(function () {
+        $this->capturedDto->holidayCalendar = new HolidayCalendar(id: Uuid::uuid4(), countryCode: 'DE', countryName: 'Germany');
         $this->capturedDto->subdivisionCode = 'DE-BY';
 
         return $this->form;
@@ -145,6 +148,27 @@ it('maps subdivisionCode from DTO to entity on form submit', function (): void {
     expect($this->user->subdivisionCode)->toBe('DE-BY');
 });
 
+it('clears subdivisionCode when the holiday calendar is emptied', function (): void {
+    $this->user->holidayCalendar = new HolidayCalendar(id: Uuid::uuid4(), countryCode: 'DE', countryName: 'Germany');
+    $this->user->subdivisionCode = 'DE-BY';
+
+    $this->form->allows('handleRequest')->andReturnUsing(function () {
+        $this->capturedDto->holidayCalendar = null;
+
+        return $this->form;
+    });
+    $this->form->allows('isSubmitted')->andReturn(true);
+    $this->form->allows('isValid')->andReturn(true);
+
+    $this->em->expects('persist')->once();
+    $this->em->expects('flush')->once();
+
+    ($this->controller)(Request::create('/app/user/profile', 'POST'));
+
+    expect($this->user->holidayCalendar)->toBeNull()
+        ->and($this->user->subdivisionCode)->toBeNull();
+});
+
 it('answers 422 when the submitted form is invalid', function (): void {
     $this->form->allows('handleRequest')->andReturnSelf();
     $this->form->allows('isSubmitted')->andReturn(true);
@@ -155,4 +179,15 @@ it('answers 422 when the submitted form is invalid', function (): void {
 
     expect($response->getStatusCode())->toBe(422)
         ->and($this->renderedContext['form'])->toBeInstanceOf(FormView::class);
+});
+
+it('passes the current holiday calendar to the profile form', function (): void {
+    $this->user->holidayCalendar = new HolidayCalendar(id: Uuid::uuid4(), countryCode: 'DE', countryName: 'Germany', isActive: false);
+    $this->form->allows('handleRequest')->andReturnSelf();
+    $this->form->allows('isSubmitted')->andReturn(false);
+
+    ($this->controller)(Request::create('/app/user/profile'));
+
+    expect($this->capturedOptions)->toHaveKey('current_holiday_calendar')
+        ->and($this->capturedOptions['current_holiday_calendar'])->toBe($this->user->holidayCalendar);
 });
