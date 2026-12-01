@@ -28,11 +28,13 @@ class HolidayCalendarImportController extends AbstractController
 
     public function __invoke(Request $request): Response
     {
+        $syncableYears = $this->holidayFacade->getSyncableYears();
         $countryChoices = $this->buildCountryChoices();
-        $dto = new HolidayCalendarImportDTO(year: (int) new \DateTimeImmutable()->format('Y'));
+        $dto = new HolidayCalendarImportDTO(year: $syncableYears[0]);
 
         $form = $this->createForm(HolidayCalendarImportFormType::class, $dto, [
             'country_choices' => $countryChoices,
+            'year_choices' => array_combine($syncableYears, $syncableYears),
         ]);
 
         $form->handleRequest($request);

@@ -5,16 +5,20 @@ declare(strict_types=1);
 use App\Module\Holiday\Repository\PublicHolidayCalendarRepositoryInterface;
 use App\Module\Holiday\Service\HolidayImportReconciler;
 use App\Module\Holiday\UseCase\Command\SyncCalendarCommandHandler;
+use App\Module\Holiday\UseCase\Query\GetSyncableYearsQueryHandler;
+use App\Module\Holiday\Exception\HolidaySyncYearNotAllowedException;
 use App\Shared\DTO\DataNager\NagerPublicHolidayDTO;
 use App\Shared\DTO\Holiday\HolidayReconciliationDTO;
 use App\Shared\DTO\Holiday\PublicHolidayCalendarDTO;
 use App\Shared\DTO\Holiday\PublicHolidayDTO;
 use App\Shared\Facade\DateNagerInterface;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\Clock\MockClock;
 
 beforeEach(function (): void {
     $this->dateNager = mock(DateNagerInterface::class);
     $this->repository = mock(PublicHolidayCalendarRepositoryInterface::class);
+    $this->logger = mock(LoggerInterface::class);
     $this->clock = new MockClock(new DateTimeImmutable('2026-06-15 10:00'));
 
     $this->handler = new SyncCalendarCommandHandler(
@@ -22,8 +26,109 @@ beforeEach(function (): void {
         calendarRepository: $this->repository,
         reconciler: new HolidayImportReconciler(),
         clock: $this->clock,
+        syncableYearsHandler: new GetSyncableYearsQueryHandler($this->clock),
+        logger: $this->logger,
     );
 });
+
+dataset('holidays outside the synced year', [
+    'previous-year date in next year feed' => [
+        2027,
+        [
+            new NagerPublicHolidayDTO(new DateTimeImmutable('2026-12-31'), "New Year's Day", "New Year's Day"),
+            new NagerPublicHolidayDTO(new DateTimeImmutable('2027-07-04'), 'Independence Day', 'Independence Day'),
+        ],
+        '2027-07-04',
+        '2026-12-31',
+    ],
+    'next-year date in this year feed' => [
+        2026,
+        [
+            new NagerPublicHolidayDTO(new DateTimeImmutable('2026-06-01'), 'Some Day', 'Some Day'),
+            new NagerPublicHolidayDTO(new DateTimeImmutable('2027-01-02'), 'Festival Day', 'Festival Day'),
+        ],
+        '2026-06-01',
+        '2027-01-02',
+    ],
+]);
+
+it('rejects a past year without calling the API or the repository', function () {
+    $this->dateNager->expects('getHolidaysForCountry')->never();
+    $this->repository->expects('findHolidaysForYear')->never();
+    $this->repository->expects('applyHolidayReconciliation')->never();
+
+    expect(fn () => $this->handler->handle('US', 'United States', 2025))
+        ->toThrow(HolidaySyncYearNotAllowedException::class);
+});
+
+it('rejects a year after next without calling the API or the repository', function () {
+    $this->dateNager->expects('getHolidaysForCountry')->never();
+    $this->repository->expects('findHolidaysForYear')->never();
+    $this->repository->expects('applyHolidayReconciliation')->never();
+
+    expect(fn () => $this->handler->handle('US', 'United States', 2028))
+        ->toThrow(HolidaySyncYearNotAllowedException::class);
+});
+
+it('syncs the next year', function () {
+    $nagerHoliday = new NagerPublicHolidayDTO(
+        date: new DateTimeImmutable('2027-01-01'),
+        localName: 'New Year',
+        name: "New Year's Day",
+    );
+
+    $this->dateNager
+        ->expects('getHolidaysForCountry')
+        ->once()
+        ->with('US', 2027)
+        ->andReturn([$nagerHoliday]);
+
+    $this->repository
+        ->expects('findHolidaysForYear')
+        ->once()
+        ->with('US', 2027)
+        ->andReturn([]);
+
+    $this->repository
+        ->expects('applyHolidayReconciliation')
+        ->once()
+        ->withArgs(fn (PublicHolidayCalendarDTO $dto, int $syncYear, HolidayReconciliationDTO $reconciliation) => 2027 === $syncYear);
+
+    $this->handler->handle('US', 'United States', 2027);
+});
+
+it('stores only the entries dated in the synced year', function (int $year, array $holidays, string $keptDate, string $skippedDate) {
+    $this->dateNager
+        ->expects('getHolidaysForCountry')
+        ->once()
+        ->with('US', $year)
+        ->andReturn($holidays);
+
+    $this->repository
+        ->expects('findHolidaysForYear')
+        ->once()
+        ->with('US', $year)
+        ->andReturn([]);
+
+    $this->repository
+        ->expects('applyHolidayReconciliation')
+        ->once()
+        ->withArgs(fn (PublicHolidayCalendarDTO $dto, int $syncYear, HolidayReconciliationDTO $reconciliation) => 1 === count($dto->holidays)
+                && $dto->holidays[0]->date->format('Y-m-d') === $keptDate
+                && 1 === count($reconciliation->toInsert)
+                && $reconciliation->toInsert[0]->date->format('Y-m-d') === $keptDate
+                && $syncYear === $year);
+
+    $this->logger
+        ->expects('info')
+        ->once()
+        ->with(
+            sprintf('[HOLIDAY][SYNC]: Skipped 1 Nager entries dated outside %d for US.', $year),
+            ['dates' => [$skippedDate]],
+        );
+
+    $this->handler->handle('US', 'United States', $year);
+})->with('holidays outside the synced year');
 
 it('fetches holidays and upserts calendar', function () {
     $countryCode = 'US';

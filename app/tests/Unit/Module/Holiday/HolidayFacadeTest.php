@@ -14,6 +14,7 @@ use App\Module\Holiday\UseCase\Query\GetHolidayCalendarForCountryQueryHandler;
 use App\Module\Holiday\UseCase\Query\GetHolidayDaysForCountryBetweenDatesQueryHandler;
 use App\Module\Holiday\UseCase\Query\GetHolidayDaysGroupedByUserIdBetweenDatesQueryHandler;
 use App\Module\Holiday\UseCase\Query\GetSubdivisionsGroupedByCalendarQueryHandler;
+use App\Module\Holiday\UseCase\Query\GetSyncableYearsQueryHandler;
 use App\Tests\_fixtures\Shared\DTO\Holiday\PublicHolidayCalendarDTOFixture;
 use App\Tests\_fixtures\Shared\DTO\Holiday\PublicHolidayDTOFixture;
 use Ramsey\Uuid\Uuid;
@@ -30,6 +31,7 @@ beforeEach(function (): void {
     $this->subdivisionsHandler = mock(GetSubdivisionsGroupedByCalendarQueryHandler::class);
     $this->activeCalendarsHandler = mock(GetActiveCalendarsForCountryCodesQueryHandler::class);
     $this->holidaysForCalendarsHandler = mock(GetHolidaysForCalendarsBetweenQueryHandler::class);
+    $this->syncableYearsHandler = mock(GetSyncableYearsQueryHandler::class);
 
     $this->facade = new HolidayFacade(
         holidayCalendarHandler: $this->holidayCalendarHandler,
@@ -43,7 +45,17 @@ beforeEach(function (): void {
         subdivisionsHandler: $this->subdivisionsHandler,
         activeCalendarsHandler: $this->activeCalendarsHandler,
         holidaysForCalendarsHandler: $this->holidaysForCalendarsHandler,
+        syncableYearsHandler: $this->syncableYearsHandler,
     );
+});
+
+it('calls handler to get syncable years', function () {
+    $this->syncableYearsHandler
+        ->expects('handle')
+        ->once()
+        ->andReturn([2026, 2027]);
+
+    expect($this->facade->getSyncableYears())->toBe([2026, 2027]);
 });
 
 it('calls handler to get holiday calendar for country', function () {
