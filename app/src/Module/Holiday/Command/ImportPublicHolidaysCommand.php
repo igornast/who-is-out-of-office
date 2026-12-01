@@ -27,7 +27,7 @@ class ImportPublicHolidaysCommand extends Command
     {
         $this->addArgument('country-code', InputArgument::REQUIRED, 'Country code (e.g. DE, SE, PL)');
         $this->addArgument('country-name', InputArgument::REQUIRED, 'Country name (e.g. Germany, Sweden, Poland)');
-        $this->addArgument('year', InputArgument::REQUIRED, 'Year (e.g. 2025)');
+        $this->addArgument('year', InputArgument::REQUIRED, 'Year (current or next year)');
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int

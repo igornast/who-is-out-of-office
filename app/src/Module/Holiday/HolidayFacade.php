@@ -15,6 +15,7 @@ use App\Module\Holiday\UseCase\Query\GetHolidayCalendarForCountryQueryHandler;
 use App\Module\Holiday\UseCase\Query\GetHolidayDaysForCountryBetweenDatesQueryHandler;
 use App\Module\Holiday\UseCase\Query\GetHolidayDaysGroupedByUserIdBetweenDatesQueryHandler;
 use App\Module\Holiday\UseCase\Query\GetSubdivisionsGroupedByCalendarQueryHandler;
+use App\Module\Holiday\UseCase\Query\GetSyncableYearsQueryHandler;
 use App\Shared\DTO\Holiday\PublicHolidayCalendarDTO;
 use App\Shared\DTO\Holiday\PublicHolidayDTO;
 use App\Shared\DTO\Holiday\UserPublicHolidaysDTO;
@@ -34,6 +35,7 @@ final class HolidayFacade implements HolidayFacadeInterface
         private readonly GetSubdivisionsGroupedByCalendarQueryHandler $subdivisionsHandler,
         private readonly GetActiveCalendarsForCountryCodesQueryHandler $activeCalendarsHandler,
         private readonly GetHolidaysForCalendarsBetweenQueryHandler $holidaysForCalendarsHandler,
+        private readonly GetSyncableYearsQueryHandler $syncableYearsHandler,
     ) {
     }
 
@@ -74,6 +76,12 @@ final class HolidayFacade implements HolidayFacadeInterface
     public function syncCalendar(string $countryCode, string $countryName, int $year): void
     {
         $this->syncCalendarHandler->handle($countryCode, $countryName, $year);
+    }
+
+    /** @return list<int> */
+    public function getSyncableYears(): array
+    {
+        return $this->syncableYearsHandler->handle();
     }
 
     public function syncAllActiveCalendars(int $year): void

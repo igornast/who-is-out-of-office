@@ -7,7 +7,6 @@ namespace App\Module\Admin\Form;
 use App\Module\Admin\DTO\HolidayCalendarImportDTO;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
-use Symfony\Component\Form\Extension\Core\Type\IntegerType;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 
@@ -21,12 +20,11 @@ class HolidayCalendarImportFormType extends AbstractType
                 'label' => 'crud.holiday_import.field.country',
                 'placeholder' => '—',
             ])
-            ->add('year', IntegerType::class, [
+            ->add('year', ChoiceType::class, [
+                'choices' => $options['year_choices'],
+                'choice_translation_domain' => false,
+                'empty_data' => '0',
                 'label' => 'crud.holiday_import.field.year',
-                'attr' => [
-                    'min' => 2000,
-                    'max' => 2100,
-                ],
             ]);
     }
 
@@ -36,8 +34,10 @@ class HolidayCalendarImportFormType extends AbstractType
             'data_class' => HolidayCalendarImportDTO::class,
             'translation_domain' => 'admin',
             'country_choices' => [],
+            'year_choices' => [],
         ]);
 
         $resolver->setAllowedTypes('country_choices', 'array');
+        $resolver->setAllowedTypes('year_choices', 'array');
     }
 }

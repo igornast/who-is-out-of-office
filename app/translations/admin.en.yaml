@@ -464,13 +464,14 @@ crud:
             regional: Regional
         action:
             toggle_active: Toggle Active
-            sync: Sync Now
+            sync_year: 'Sync %year%'
             import: Add Calendar
             delete: Delete
         flash:
             activated: 'Calendar %country% has been activated.'
             deactivated: 'Calendar %country% has been deactivated.'
             synced: 'Holidays for %country% (%year%) synced successfully.'
+            sync_year_not_allowed: 'Holidays can only be synced for %current_year% or %next_year%.'
             delete_error: 'Cannot delete %country% calendar: it has assigned users.'
     holiday_import:
         title: Import Holiday Calendar

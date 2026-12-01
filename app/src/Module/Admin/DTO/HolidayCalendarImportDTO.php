@@ -12,7 +12,6 @@ class HolidayCalendarImportDTO
         #[Assert\NotBlank]
         public string $country = '',
         #[Assert\NotBlank]
-        #[Assert\Range(min: 2000, max: 2100)]
         public int $year = 0,
     ) {
     }

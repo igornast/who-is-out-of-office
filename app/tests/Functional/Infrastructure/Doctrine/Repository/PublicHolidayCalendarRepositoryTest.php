@@ -5,12 +5,14 @@ declare(strict_types=1);
 use App\Infrastructure\Doctrine\Repository\PublicHolidayCalendarRepository;
 use App\Module\Holiday\Service\HolidayImportReconciler;
 use App\Module\Holiday\UseCase\Command\SyncCalendarCommandHandler;
+use App\Module\Holiday\UseCase\Query\GetSyncableYearsQueryHandler;
 use App\Shared\DTO\DataNager\NagerPublicHolidayDTO;
 use App\Shared\DTO\Holiday\HolidayReconciliationDTO;
 use App\Shared\DTO\Holiday\PublicHolidayCalendarDTO;
 use App\Shared\DTO\Holiday\PublicHolidayDTO;
 use App\Shared\Facade\DateNagerInterface;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Log\NullLogger;
 use Ramsey\Uuid\Uuid;
 use Symfony\Component\Clock\MockClock;
 
@@ -40,6 +42,23 @@ function zxHolidayCalendarDTO(array $holidays, int $year): PublicHolidayCalendar
         countryName: 'Testland',
         holidays: $holidays,
         lastSyncedYear: $year,
+    );
+}
+
+function zxSyncHandler(
+    DateNagerInterface $dateNager,
+    PublicHolidayCalendarRepository $repository,
+    HolidayImportReconciler $reconciler,
+): SyncCalendarCommandHandler {
+    $clock = new MockClock(new DateTimeImmutable('today'));
+
+    return new SyncCalendarCommandHandler(
+        dateNager: $dateNager,
+        calendarRepository: $repository,
+        reconciler: $reconciler,
+        clock: $clock,
+        syncableYearsHandler: new GetSyncableYearsQueryHandler($clock),
+        logger: new NullLogger(),
     );
 }
 
@@ -307,12 +326,7 @@ it('syncs through the handler and keeps holiday ids when the same year is synced
         ->twice()
         ->with('ZX', $year)
         ->andReturn($nagerHolidays);
-    $handler = new SyncCalendarCommandHandler(
-        dateNager: $dateNager,
-        calendarRepository: $this->repository,
-        reconciler: $this->reconciler,
-        clock: new MockClock(new DateTimeImmutable('today')),
-    );
+    $handler = zxSyncHandler($dateNager, $this->repository, $this->reconciler);
 
     $handler->handle('ZX', 'Testland', $year);
     $this->entityManager->clear();
@@ -328,4 +342,147 @@ it('syncs through the handler and keeps holiday ids when the same year is synced
     expect($firstIds)->toHaveCount(2)
         ->and($secondImport)->toHaveCount(2)
         ->and($secondIds)->toBe($firstIds);
+});
+
+it("ignores an entry dated this year in next year's feed on repeated syncs", function (): void {
+    $year = (int) date('Y');
+    $nextYear = $year + 1;
+    $dateNager = mock(DateNagerInterface::class);
+    $dateNager
+        ->expects('getHolidaysForCountry')
+        ->twice()
+        ->with('ZX', $nextYear)
+        ->andReturn([
+            new NagerPublicHolidayDTO(new DateTimeImmutable(sprintf('%d-12-31', $year)), "New Year's Day", "New Year's Day"),
+            new NagerPublicHolidayDTO(new DateTimeImmutable(sprintf('%d-07-04', $nextYear)), 'Independence Day', 'Independence Day'),
+        ]);
+    $handler = zxSyncHandler($dateNager, $this->repository, $this->reconciler);
+
+    $handler->handle('ZX', 'Testland', $nextYear);
+    $this->entityManager->clear();
+    $firstNextYearRows = array_values(array_filter(
+        $this->repository->findHolidaysForYear('ZX', $nextYear),
+        fn (PublicHolidayDTO $holiday): bool => $holiday->date->format('Y-m-d') === sprintf('%d-07-04', $nextYear),
+    ));
+    $firstId = $firstNextYearRows[0]->id;
+
+    $handler->handle('ZX', 'Testland', $nextYear);
+    $this->entityManager->clear();
+    $previousYearRows = array_values(array_filter(
+        $this->repository->findHolidaysForYear('ZX', $year),
+        fn (PublicHolidayDTO $holiday): bool => $holiday->date->format('Y-m-d') === sprintf('%d-12-31', $year),
+    ));
+    $secondNextYearRows = array_values(array_filter(
+        $this->repository->findHolidaysForYear('ZX', $nextYear),
+        fn (PublicHolidayDTO $holiday): bool => $holiday->date->format('Y-m-d') === sprintf('%d-07-04', $nextYear),
+    ));
+
+    expect($previousYearRows)->toBe([])
+        ->and($secondNextYearRows)->toHaveCount(1)
+        ->and($secondNextYearRows[0]->id)->toBe($firstId);
+});
+
+it("keeps this year's own row when next year's feed lists the same date", function (): void {
+    $year = (int) date('Y');
+    $nextYear = $year + 1;
+    $dateNager = mock(DateNagerInterface::class);
+    $dateNager
+        ->allows('getHolidaysForCountry')
+        ->with('ZX', $year)
+        ->andReturn([
+            new NagerPublicHolidayDTO(new DateTimeImmutable(sprintf('%d-12-25', $year)), 'Christmas Day', 'Christmas Day'),
+            new NagerPublicHolidayDTO(new DateTimeImmutable(sprintf('%d-12-31', $year)), 'Year End Day', 'Year End Day'),
+        ]);
+    $dateNager
+        ->allows('getHolidaysForCountry')
+        ->with('ZX', $nextYear)
+        ->andReturn([
+            new NagerPublicHolidayDTO(new DateTimeImmutable(sprintf('%d-12-31', $year)), "New Year's Day", "New Year's Day"),
+            new NagerPublicHolidayDTO(new DateTimeImmutable(sprintf('%d-07-04', $nextYear)), 'Independence Day', 'Independence Day'),
+        ]);
+    $handler = zxSyncHandler($dateNager, $this->repository, $this->reconciler);
+
+    $handler->handle('ZX', 'Testland', $year);
+    $this->entityManager->clear();
+    $ownRows = array_values(array_filter(
+        $this->repository->findHolidaysForYear('ZX', $year),
+        fn (PublicHolidayDTO $holiday): bool => $holiday->date->format('Y-m-d') === sprintf('%d-12-31', $year),
+    ));
+    $ownId = $ownRows[0]->id;
+
+    $handler->handle('ZX', 'Testland', $nextYear);
+    $handler->handle('ZX', 'Testland', $nextYear);
+    $this->entityManager->clear();
+    $afterNextYearRows = array_values(array_filter(
+        $this->repository->findHolidaysForYear('ZX', $year),
+        fn (PublicHolidayDTO $holiday): bool => $holiday->date->format('Y-m-d') === sprintf('%d-12-31', $year),
+    ));
+
+    $handler->handle('ZX', 'Testland', $year);
+    $this->entityManager->clear();
+    $afterCurrentYearRows = array_values(array_filter(
+        $this->repository->findHolidaysForYear('ZX', $year),
+        fn (PublicHolidayDTO $holiday): bool => $holiday->date->format('Y-m-d') === sprintf('%d-12-31', $year),
+    ));
+
+    expect($afterNextYearRows)->toHaveCount(1)
+        ->and($afterNextYearRows[0]->id)->toBe($ownId)
+        ->and($afterNextYearRows[0]->description)->toBe('Year End Day')
+        ->and($afterCurrentYearRows)->toHaveCount(1)
+        ->and($afterCurrentYearRows[0]->id)->toBe($ownId)
+        ->and($afterCurrentYearRows[0]->description)->toBe('Year End Day');
+});
+
+it("ignores an entry dated next year in this year's feed", function (): void {
+    $year = (int) date('Y');
+    $nextYear = $year + 1;
+    $dateNager = mock(DateNagerInterface::class);
+    $dateNager
+        ->allows('getHolidaysForCountry')
+        ->with('ZX', $year)
+        ->andReturn([
+            new NagerPublicHolidayDTO(new DateTimeImmutable(sprintf('%d-06-01', $year)), 'Some Day', 'Some Day'),
+            new NagerPublicHolidayDTO(new DateTimeImmutable(sprintf('%d-01-02', $nextYear)), 'Festival Day', 'Festival Day'),
+        ]);
+    $dateNager
+        ->allows('getHolidaysForCountry')
+        ->with('ZX', $nextYear)
+        ->andReturn([
+            new NagerPublicHolidayDTO(new DateTimeImmutable(sprintf('%d-01-01', $nextYear)), "New Year's Day", "New Year's Day"),
+            new NagerPublicHolidayDTO(new DateTimeImmutable(sprintf('%d-01-02', $nextYear)), 'Festival Day', 'Festival Day'),
+        ]);
+    $handler = zxSyncHandler($dateNager, $this->repository, $this->reconciler);
+
+    $handler->handle('ZX', 'Testland', $nextYear);
+    $this->entityManager->clear();
+    $firstNextYearRows = array_values(array_filter(
+        $this->repository->findHolidaysForYear('ZX', $nextYear),
+        fn (PublicHolidayDTO $holiday): bool => $holiday->date->format('Y-m-d') === sprintf('%d-01-02', $nextYear),
+    ));
+    $firstId = $firstNextYearRows[0]->id;
+
+    $handler->handle('ZX', 'Testland', $year);
+    $handler->handle('ZX', 'Testland', $year);
+    $this->entityManager->clear();
+    $nextYearRows = array_values(array_filter(
+        $this->repository->findHolidaysForYear('ZX', $nextYear),
+        fn (PublicHolidayDTO $holiday): bool => $holiday->date->format('Y-m-d') === sprintf('%d-01-02', $nextYear),
+    ));
+    $currentYearRows = array_values(array_filter(
+        $this->repository->findHolidaysForYear('ZX', $year),
+        fn (PublicHolidayDTO $holiday): bool => $holiday->date->format('Y-m-d') === sprintf('%d-06-01', $year),
+    ));
+
+    $handler->handle('ZX', 'Testland', $nextYear);
+    $this->entityManager->clear();
+    $afterRepeatRows = array_values(array_filter(
+        $this->repository->findHolidaysForYear('ZX', $nextYear),
+        fn (PublicHolidayDTO $holiday): bool => $holiday->date->format('Y-m-d') === sprintf('%d-01-02', $nextYear),
+    ));
+
+    expect($nextYearRows)->toHaveCount(1)
+        ->and($nextYearRows[0]->id)->toBe($firstId)
+        ->and($currentYearRows)->toHaveCount(1)
+        ->and($afterRepeatRows)->toHaveCount(1)
+        ->and($afterRepeatRows[0]->id)->toBe($firstId);
 });

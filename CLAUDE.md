@@ -142,10 +142,11 @@ php bin/console doctrine:fixtures:load
 
 ### Public Holidays
 
-Import public holidays for a country and year:
+Import public holidays for a country and the current or the next year:
 ```bash
-php bin/console app:holiday:import NG Nigeria 2025
+php bin/console app:holiday:import NG Nigeria <year>
 ```
+Here, `<year>` is the current or the next year.
 
 ### Slack Integration
 
@@ -313,6 +314,8 @@ The application uses Symfony events for cross-cutting concerns:
 - Users can set a `subdivisionCode` to filter holidays to their region
 - Workday calculation respects subdivision: global holidays always apply, regional only when matching
 - Calendar re-import (`SyncCalendarCommandHandler` + `HolidayImportReconciler`) updates holidays in place and keeps their ids, because `slack_holiday_status` references them
+- Syncs and imports accept only `HolidayFacadeInterface::getSyncableYears()` (the current and next year). `SyncCalendarCommandHandler` throws `HolidaySyncYearNotAllowedException` for any other year, so the list page, the import page and `app:holiday:import` share the rule
+- A sync of year N stores only the Nager entries dated in year N. Feeds can list an observed day off under the neighbouring year (for example, the US 2028 feed lists New Year's Day on 2027-12-31). `SyncCalendarCommandHandler` drops such entries and logs them at info (`[HOLIDAY][SYNC]`). That day is not stored (accepted limitation). This keeps repeat syncs free of duplicates and holiday ids stable, because each year's sync only touches rows dated in that year
 
 #### Feed Module
 

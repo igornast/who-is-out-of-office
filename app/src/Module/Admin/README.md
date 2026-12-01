@@ -144,7 +144,7 @@ All forms use DTOs as `data_class`. Validation constraints live on the DTO.
 | `NewLeaveRequestDTO` | `NewLeaveRequestFormType` | Leave type + date range (via transformer) |
 | `ChangePasswordDTO` | `ChangePasswordFormType` | Current + new password (repeated) |
 | `AppearanceSettingsDTO` | `AppearanceSettingsFormType` | Theme + palette enums |
-| `HolidayCalendarImportDTO` | `HolidayCalendarImportFormType` | Country + year for API import |
+| `HolidayCalendarImportDTO` | `HolidayCalendarImportFormType` | Country + year (current or next year) for API import |
 | `LeaveRequestCalculateRequestDTO` | — | Date validation for workday calculation |
 | `UpdateThemePreferenceRequestDTO` | — | API request DTO (readonly properties) |
 

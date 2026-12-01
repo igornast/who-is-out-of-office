@@ -5,7 +5,6 @@ declare(strict_types=1);
 use App\Module\Admin\DTO\HolidayCalendarImportDTO;
 use App\Module\Admin\Form\HolidayCalendarImportFormType;
 use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
-use Symfony\Component\Form\Extension\Core\Type\IntegerType;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 
@@ -18,7 +17,8 @@ it('configures data_class as HolidayCalendarImportDTO with admin translation dom
 
     expect($resolved['data_class'])->toBe(HolidayCalendarImportDTO::class)
         ->and($resolved['translation_domain'])->toBe('admin')
-        ->and($resolved['country_choices'])->toBe([]);
+        ->and($resolved['country_choices'])->toBe([])
+        ->and($resolved['year_choices'])->toBe([]);
 });
 
 it('adds country and year fields with correct types', function (): void {
@@ -40,7 +40,7 @@ it('adds country and year fields with correct types', function (): void {
 
     expect($fields)->toHaveCount(2)
         ->and($fields['country']['type'])->toBe(ChoiceType::class)
-        ->and($fields['year']['type'])->toBe(IntegerType::class);
+        ->and($fields['year']['type'])->toBe(ChoiceType::class);
 });
 
 it('passes country_choices option to country field', function (): void {
@@ -65,8 +65,9 @@ it('passes country_choices option to country field', function (): void {
         ->and($fields['country']['placeholder'])->toBe('—');
 });
 
-it('year field has min and max attributes', function (): void {
+it('passes year_choices to the year field without translating them', function (): void {
     $fields = [];
+    $choices = [2030 => 2030, 2031 => 2031];
 
     $builder = mock(FormBuilderInterface::class);
     $builder->allows('add')->andReturnUsing(
@@ -80,10 +81,10 @@ it('year field has min and max attributes', function (): void {
     $formType = new HolidayCalendarImportFormType();
     $resolver = new OptionsResolver();
     $formType->configureOptions($resolver);
-    $formType->buildForm($builder, $resolver->resolve());
+    $formType->buildForm($builder, $resolver->resolve(['year_choices' => $choices]));
 
-    expect($fields['year']['attr']['min'])->toBe(2000)
-        ->and($fields['year']['attr']['max'])->toBe(2100);
+    expect($fields['year']['choices'])->toBe($choices)
+        ->and($fields['year']['choice_translation_domain'])->toBeFalse();
 });
 
 it('rejects non-array country_choices option', function (): void {

@@ -30,6 +30,8 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 #[AdminRoute(path: '/settings/public-holidays', name: 'app_settings_holidays')]
 class HolidayCalendarCrudController extends AppAbstractCrudController
 {
+    private const string SYNC_YEAR_QUERY_PARAMETER = 'year';
+
     public function __construct(
         private readonly HolidayFacadeInterface $holidayFacade,
         private readonly TranslatorInterface $translator,
@@ -56,9 +58,9 @@ class HolidayCalendarCrudController extends AppAbstractCrudController
             ->linkToCrudAction('toggleActive')
             ->renderAsForm();
 
-        $syncAction = Action::new('syncCalendar', 'crud.holiday_calendar.action.sync')
-            ->linkToCrudAction('syncCalendar')
-            ->renderAsForm();
+        $syncableYears = $this->holidayFacade->getSyncableYears();
+        $syncCurrentYearAction = $this->createSyncAction('syncCurrentYear', $syncableYears[0]);
+        $syncNextYearAction = $this->createSyncAction('syncNextYear', $syncableYears[1]);
 
         $importAction = Action::new('importCalendar', 'crud.holiday_calendar.action.import')
             ->linkToUrl(fn () => $this->generateUrl('app_settings_holidays_import'))
@@ -68,10 +70,23 @@ class HolidayCalendarCrudController extends AppAbstractCrudController
         return $actions
             ->add(Crud::PAGE_INDEX, Action::DETAIL)
             ->add(Crud::PAGE_INDEX, $toggleAction)
-            ->add(Crud::PAGE_INDEX, $syncAction)
+            ->add(Crud::PAGE_INDEX, $syncCurrentYearAction)
+            ->add(Crud::PAGE_INDEX, $syncNextYearAction)
             ->add(Crud::PAGE_INDEX, $importAction)
-            ->add(Crud::PAGE_DETAIL, $syncAction)
+            ->add(Crud::PAGE_DETAIL, $syncCurrentYearAction)
+            ->add(Crud::PAGE_DETAIL, $syncNextYearAction)
             ->disable(Action::NEW, Action::EDIT);
+    }
+
+    private function createSyncAction(string $name, int $year): Action
+    {
+        return Action::new($name, 'crud.holiday_calendar.action.sync_year')
+            ->setTranslationParameters(['%year%' => $year])
+            ->linkToUrl(fn (HolidayCalendar $calendar) => $this->generateUrl('app_dashboard_app_settings_holidays_sync', [
+                'entityId' => $calendar->id->toString(),
+                self::SYNC_YEAR_QUERY_PARAMETER => $year,
+            ]))
+            ->renderAsForm();
     }
 
     public function configureFields(string $pageName): iterable
@@ -117,7 +132,16 @@ class HolidayCalendarCrudController extends AppAbstractCrudController
     public function syncCalendar(AdminContext $context): Response
     {
         $calendar = $this->getCalendarFromContext($context);
-        $year = (int) new \DateTimeImmutable()->format('Y');
+        $year = $context->getRequest()->query->getInt(self::SYNC_YEAR_QUERY_PARAMETER);
+        $syncableYears = $this->holidayFacade->getSyncableYears();
+        if (!\in_array($year, $syncableYears, true)) {
+            $this->addFlash('danger', $this->translator->trans('crud.holiday_calendar.flash.sync_year_not_allowed', [
+                '%current_year%' => $syncableYears[0],
+                '%next_year%' => $syncableYears[1],
+            ], 'admin'));
+
+            return $this->redirectToIndex();
+        }
 
         $this->holidayFacade->syncCalendar($calendar->countryCode, $calendar->countryName, $year);
 
@@ -151,7 +175,10 @@ class HolidayCalendarCrudController extends AppAbstractCrudController
     private function redirectToIndex(): Response
     {
         return $this->redirect(
-            $this->container->get(AdminUrlGenerator::class)->setAction(Action::INDEX)->generateUrl()
+            $this->container->get(AdminUrlGenerator::class)
+                ->setAction(Action::INDEX)
+                ->unset(self::SYNC_YEAR_QUERY_PARAMETER)
+                ->generateUrl()
         );
     }
 }

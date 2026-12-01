@@ -31,6 +31,9 @@ interface HolidayFacadeInterface
 
     public function syncCalendar(string $countryCode, string $countryName, int $year): void;
 
+    /** @return list<int> */
+    public function getSyncableYears(): array;
+
     public function syncAllActiveCalendars(int $year): void;
 
     public function deleteCalendar(string $calendarId): void;

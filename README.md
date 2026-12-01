@@ -96,13 +96,16 @@ how to add a new setting.
 ## Public holiday import
 
 Admins can import public holidays from the UI: open Public Holidays in the Settings section of
-the sidebar, click Add Calendar, pick a country and year, and import.
+the sidebar, click Add Calendar, pick a country and the current or the next year, and import.
+The Public Holidays list also has `Sync <current year>` and `Sync <next year>` actions for each calendar.
 
 The same import is available from the CLI:
 
 ```shell
-php app/bin/console app:holiday:import DE Germany 2025
+php app/bin/console app:holiday:import DE Germany <year>
 ```
+
+Here, `<year>` is the current or the next year.
 
 ## Frontend and assets
 
