@@ -121,9 +121,7 @@ it('lets a manager approve a selected team request in the browser', function ():
     expect($client->getCrawler()->filter('#batch-action-confirmation-title')->text())->not->toBeEmpty();
 
     $client->getCrawler()->filter('#modal-batch-action-button')->click();
-    $client->wait(10)->until(static fn (): bool => (bool) $client->executeScript(
-        "return document.querySelector('#modal-batch-action') === null || !document.querySelector('#modal-batch-action').classList.contains('show');"
-    ));
+    $client->waitForElementToContain('#flash-messages', '1 leave request(s) approved.');
 
     $this->entityManager->clear();
     $updatedRequest = $this->entityManager->find(LeaveRequest::class, $this->pendingRequest->id);

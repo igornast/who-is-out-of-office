@@ -148,7 +148,7 @@
             "@test:arch",
             "@test:schema",
             "@reset-test-db",
-            "./vendor/bin/pest --testsuite Unit,Functional --coverage --coverage-clover clover.xml --display-errors"
+            "./vendor/bin/pest --testsuite Unit,Functional --coverage --coverage-clover clover.xml --display-errors --log-junit tests/_output/junit.xml"
         ],
         "reset-test-db": [
             "php bin/console doctrine:database:drop --if-exists --force --env=test",

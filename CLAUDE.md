@@ -94,6 +94,8 @@ docker exec app_ooo_php just db-reset-test
 If `just schema-check` or `just test` fails, it leaves `ooo_db_test` migrated without
 fixtures. Run `just db-reset-test` before using `pest-file`.
 
+CI (`composer test-ci`) writes `app/tests/_output/junit.xml`. When the job fails, the workflow prints the failed tests and uploads `tests/_output/` as the `test-output` artifact. Pest itself prints no test lines, because `phpunit.dist.xml` sets `SHELL_VERBOSITY=-1`.
+
 ### Commands inside the container
 
 If already inside the PHP container (`docker exec -it app_ooo_php bash`), run `just` commands directly or use `composer` commands:
