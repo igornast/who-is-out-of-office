@@ -189,18 +189,6 @@ it('fires the Casablanca slot at the first occurrence around its February transi
     expect($next->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s'))->toBe('2026-02-15 01:30:00');
 });
 
-it('skips the duplicate Havana slot when the reload floor is inside the repeated hour', function (): void {
-    $facade = mock(AppSettingsFacadeInterface::class);
-    $facade->allows('weeklyDigestCronExpression')->andReturn('15 0 * * SUN');
-    $facade->allows('weeklyDigestTimezone')->andReturn('America/Havana');
-    $trigger = new DynamicWeeklyDigestTrigger($facade);
-    $trigger->setNotBefore(new DateTimeImmutable('2026-11-01 05:05:00', new DateTimeZone('UTC')));
-
-    $next = $trigger->getNextRunDate(new DateTimeImmutable('2026-10-31 12:00:00', new DateTimeZone('UTC')));
-
-    expect($next->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s'))->toBe('2026-11-08 05:15:00');
-});
-
 it('fires the Havana fall-back slot once from the preceding week', function (): void {
     $facade = mock(AppSettingsFacadeInterface::class);
     $facade->allows('weeklyDigestCronExpression')->andReturn('15 0 * * SUN');

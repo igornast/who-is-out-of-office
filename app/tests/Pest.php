@@ -3,6 +3,7 @@
 use App\Infrastructure\Doctrine\Entity\PasswordResetToken;
 use App\Infrastructure\Doctrine\Entity\User;
 use Doctrine\ORM\EntityManagerInterface;
+use Facebook\WebDriver\WebDriverExpectedCondition;
 use Ramsey\Uuid\Uuid;
 use Symfony\Component\Panther\Client;
 use Symfony\Component\Panther\PantherTestCase;
@@ -58,5 +59,8 @@ function loginUserWithLoginForm(Client $client, string $email, string $password)
 
     $client->submit($loginForm);
 
-    $client->waitForVisibility('body');
+    $client->wait()->until(
+        WebDriverExpectedCondition::not(WebDriverExpectedCondition::urlContains('/login')),
+        sprintf('Login as %s did not leave /login within 30 seconds.', $email),
+    );
 }

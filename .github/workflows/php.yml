@@ -66,6 +66,47 @@ jobs:
                   APP_ENV: 'test'
                   TOTP_ENCRYPTION_KEY: ${{ secrets.TOTP_ENCRYPTION_KEY_CI }}
 
+            - name: Show failed tests
+              if: failure()
+              working-directory: app
+              run: |
+                  php <<'PHP'
+                  <?php
+                  $report = 'tests/_output/junit.xml';
+                  if (!is_file($report)) {
+                      echo "No JUnit report at {$report}. The job failed before the pest run finished (CS, PHPStan, architecture or schema check, or a crash). See the \"Run Tests\" step log.\n";
+                      exit(0);
+                  }
+                  if (false === ($xml = @simplexml_load_file($report))) {
+                      echo "JUnit report at {$report} is empty or unreadable. The pest run did not finish (fatal error or crash). See the \"Run Tests\" step log.\n";
+                      exit(0);
+                  }
+                  $escape = static fn (string $data): string => strtr($data, ['%' => '%25', "\r" => '%0D', "\n" => '%0A']);
+                  $token = bin2hex(random_bytes(16));
+                  $printed = false;
+                  foreach ($xml->xpath('//testcase[failure or error]') as $case) {
+                      foreach ($case->xpath('failure|error') as $problem) {
+                          $printed = true;
+                          $file = (string) $case['file'];
+                          $test = $escape(str_contains($file, '::') ? $file : sprintf('%s > %s', $file, $case['name']));
+                          printf("::error title=Test %s::%s\n", $problem->getName(), $test);
+                          printf("::group::%s %s\n::stop-commands::%s\n%s\n::%s::\n::endgroup::\n", strtoupper($problem->getName()), $test, $token, trim((string) $problem), $token);
+                      }
+                  }
+                  if (!$printed) {
+                      echo "JUnit report lists no failed tests. See the \"Run Tests\" step log.\n";
+                  }
+                  PHP
+
+            - name: Upload test output
+              if: failure()
+              uses: actions/upload-artifact@v4
+              with:
+                  name: test-output
+                  path: app/tests/_output/
+                  if-no-files-found: ignore
+                  retention-days: 14
+
             - name: Upload coverage to Codecov
               uses: codecov/codecov-action@v5
               with:

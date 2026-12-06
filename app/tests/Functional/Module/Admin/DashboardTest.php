@@ -27,9 +27,15 @@ it('redirects unauthenticated users to login', function (): void {
 
 it('displays error message for invalid credentials', function (): void {
     $client = createPantherClient();
-    loginUserWithLoginForm($client, 'unknown@whoisooo.app', '123');
+    $client->request('GET', '/login');
+    $client->waitForVisibility('#username');
 
-    $content = $client->waitForElementToContain('body', 'Invalid credentials')->text();
+    $loginForm = $client->getCrawler()->selectButton('Sign in')->form();
+    $loginForm['_username'] = 'unknown@whoisooo.app';
+    $loginForm['_password'] = '123';
+    $client->submit($loginForm);
+
+    $content = $client->waitForElementToContain('.alert-error', 'Invalid credentials')->text();
     expect($content)->toContain('Invalid credentials');
 });
 
