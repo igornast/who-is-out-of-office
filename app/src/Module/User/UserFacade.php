@@ -20,6 +20,7 @@ use App\Module\User\UseCase\Command\RegenerateCalendarSubscriptionCommandHandler
 use App\Module\User\UseCase\Command\CleanupExpiredPasswordResetTokensCommandHandler;
 use App\Module\User\UseCase\Command\CreatePasswordResetTokenCommandHandler;
 use App\Module\User\UseCase\Command\RemoveProfileImageCommandHandler;
+use App\Module\User\UseCase\Command\StoreProfileImageCommandHandler;
 use App\Module\User\UseCase\Command\ResetPasswordCommandHandler;
 use App\Module\User\UseCase\Command\UpdateSlackMemberIdCommandHandler;
 use App\Module\User\UseCase\Command\UpdateSlackStatusSyncPreferenceCommandHandler;
@@ -96,6 +97,7 @@ final class UserFacade implements UserFacadeInterface
         private readonly GetBalanceLedgerForUserQueryHandler $getBalanceLedgerForUserHandler,
         private readonly GetBalanceStatementQueryHandler $getBalanceStatementHandler,
         private readonly ShouldRestoreBalanceForLeaveRequestQueryHandler $shouldRestoreBalanceForLeaveRequestHandler,
+        private readonly StoreProfileImageCommandHandler $storeProfileImageHandler,
     ) {
     }
 
@@ -269,6 +271,11 @@ final class UserFacade implements UserFacadeInterface
     public function deleteOldProfileImage(?string $currentProfileImageUrl): void
     {
         $this->removeProfileImageHandler->handle($currentProfileImageUrl);
+    }
+
+    public function storeProfileImage(string $sourcePath, string $fileName): void
+    {
+        $this->storeProfileImageHandler->handle($sourcePath, $fileName);
     }
 
     public function createPasswordResetToken(string $email): ?string

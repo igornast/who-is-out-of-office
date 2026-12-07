@@ -19,9 +19,10 @@ RUN apt-get clean && apt-get update && apt-get install -y --fix-missing --no-ins
     libpq-dev \
     libpng-dev \
     libjpeg-dev \
+    libwebp-dev \
     libfreetype6-dev
 
-RUN docker-php-ext-configure gd --with-freetype --with-jpeg
+RUN docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp
 
 RUN docker-php-ext-install \
     zip \
@@ -31,6 +32,7 @@ RUN docker-php-ext-install \
     gettext \
     bcmath \
     intl \
+    exif \
     gd
 
 RUN rm -rf /var/cache/apk/* && rm -rf /tmp/* && rm -rf /var/lib/apt/lists/*

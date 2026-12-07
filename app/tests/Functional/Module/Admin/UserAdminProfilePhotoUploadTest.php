@@ -16,10 +16,22 @@ beforeEach(function (): void {
     expect($this->admin)->toBeInstanceOf(User::class)
         ->and($this->target)->toBeInstanceOf(User::class);
 
+    $this->originalProfileImageUrl = $this->target->profileImageUrl;
+
     $this->client->loginUser($this->admin);
 });
 
 afterEach(function (): void {
+    if (isset($this->storedPhotoPath) && is_file($this->storedPhotoPath)) {
+        unlink($this->storedPhotoPath);
+    }
+
+    $target = $this->entityManager->getRepository(User::class)->findOneBy(['email' => 'user@whoisooo.app']);
+    if ($target instanceof User) {
+        $target->profileImageUrl = $this->originalProfileImageUrl;
+        $this->entityManager->flush();
+    }
+
     ProfilePhotoFixture::cleanup();
 });
 
@@ -72,4 +84,27 @@ it('rejects an oversized photo on the admin user edit form with the limit messag
         ->and($content)->not->toContain('Allowed maximum size')
         ->and($reloadedUser)->toBeInstanceOf(User::class)
         ->and($reloadedUser->profileImageUrl)->toBe($profileImageUrlBefore);
+});
+
+it('stores a photo uploaded by an admin downscaled and without EXIF', function (): void {
+    $crawler = $this->client->request('GET', sprintf('/app/dashboard/my-organization/%s/edit', $this->target->id->toString()));
+    $form = $crawler->selectButton('saveAndReturn')->form();
+    $form['User[profileImageUrl][file]']->upload(ProfilePhotoFixture::withExif(ProfilePhotoFixture::jpeg(1600, 1200), 1));
+    $this->client->submit($form);
+
+    $this->entityManager->clear();
+    $reloadedUser = $this->entityManager->getRepository(User::class)->findOneBy(['email' => 'user@whoisooo.app']);
+    $this->storedPhotoPath = sprintf(
+        '%s/public/uploads/profile_images/%s',
+        static::getContainer()->getParameter('kernel.project_dir'),
+        $reloadedUser->profileImageUrl,
+    );
+    $size = getimagesize($this->storedPhotoPath);
+
+    expect($this->client->getResponse()->isRedirection())->toBeTrue()
+        ->and($reloadedUser)->toBeInstanceOf(User::class)
+        ->and($size[0])->toBe(512)
+        ->and($size[1])->toBe(384)
+        ->and(file_get_contents($this->storedPhotoPath))->not->toContain("Exif\0\0")
+        ->and($reloadedUser->profileImageUrl)->toMatch('/^[a-z0-9-]+-[0-9a-f-]{36}\.jpg$/');
 });

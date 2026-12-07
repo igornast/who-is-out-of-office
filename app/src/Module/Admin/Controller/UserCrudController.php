@@ -34,6 +34,7 @@ use Ramsey\Uuid\Uuid;
 use Symfony\Component\ExpressionLanguage\Expression;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\Form\FormEvents;
+use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
@@ -148,13 +149,12 @@ class UserCrudController extends AppAbstractCrudController
         yield ImageField::new('profileImageUrl')
             ->setBasePath('uploads/profile_images')
             ->setUploadDir('public/uploads/profile_images')
+            ->setFormTypeOption('upload_new', fn (UploadedFile $file, string $uploadDir, string $fileName) => $this->userFacade->storeProfileImage($file->getPathname(), $fileName))
             ->setUploadedFileNamePattern('[slug]-[uuid].[extension]')
-            ->setFileConstraints(new Assert\Image(
-                maxSize: UserProfileDTO::PROFILE_IMAGE_MAX_SIZE_MB.'M',
-                mimeTypes: UserProfileDTO::PROFILE_IMAGE_MIME_TYPES,
-                maxSizeMessage: UserProfileDTO::PROFILE_IMAGE_TOO_LARGE_MESSAGE,
-                uploadIniSizeErrorMessage: UserProfileDTO::PROFILE_IMAGE_TOO_LARGE_MESSAGE,
-            ))
+            ->setFileConstraints(new Assert\Sequentially([
+                new Assert\Image(maxSize: UserProfileDTO::PROFILE_IMAGE_MAX_SIZE_MB.'M', mimeTypes: UserProfileDTO::PROFILE_IMAGE_MIME_TYPES, maxPixels: UserProfileDTO::PROFILE_IMAGE_MAX_PIXELS, maxSizeMessage: UserProfileDTO::PROFILE_IMAGE_TOO_LARGE_MESSAGE, uploadIniSizeErrorMessage: UserProfileDTO::PROFILE_IMAGE_TOO_LARGE_MESSAGE, maxPixelsMessage: UserProfileDTO::PROFILE_IMAGE_TOO_MANY_PIXELS_MESSAGE),
+                new Assert\Image(detectCorrupted: true, corruptedMessage: UserProfileDTO::PROFILE_IMAGE_NOT_PROCESSABLE_MESSAGE),
+            ]))
             ->setHelp(new TranslatableMessage('crud.user_profile.field.profile_image_help', ['%max_size%' => UserProfileDTO::PROFILE_IMAGE_MAX_SIZE_MB], 'admin'))
             ->setHtmlAttributes([
                 'data-controller' => 'photo-size-limit',

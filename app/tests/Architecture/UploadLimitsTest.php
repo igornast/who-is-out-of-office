@@ -30,9 +30,15 @@ function uploadLimitsIniBytes(string $relative, string $key): int
 
 function uploadLimitsDtoMaxBytes(): int
 {
-    $constraint = new ReflectionProperty(UserProfileDTO::class, 'profileImageFile')
-        ->getAttributes(Assert\Image::class)[0]
-        ->newInstance();
+    $constraints = new ReflectionProperty(UserProfileDTO::class, 'profileImageFile')
+        ->getAttributes(Assert\Sequentially::class)[0]
+        ->newInstance()
+        ->constraints;
+    $constraint = array_find($constraints, fn (mixed $constraint): bool => $constraint instanceof Assert\Image && null !== $constraint->maxSize);
+
+    if (!$constraint instanceof Assert\Image) {
+        throw new RuntimeException('The DTO profile image max-size constraint is missing.');
+    }
 
     return $constraint->maxSize;
 }
@@ -76,6 +82,11 @@ it('lets oversized requests reach Symfony instead of an nginx 413', function ():
 it('keeps the dev upload limits equal to production', function (string $key): void {
     expect(uploadLimitsIniBytes('php/conf/php.local.ini', $key))->toBe(uploadLimitsIniBytes('php/conf/php.prod.ini', $key));
 })->with(['upload_max_filesize', 'post_max_size']);
+
+it('keeps a rough memory drift guard for decoding the largest accepted photo', function (): void {
+    expect(uploadLimitsIniBytes('php/conf/php.prod.ini', 'memory_limit'))
+        ->toBeGreaterThanOrEqual(2 * 4 * UserProfileDTO::PROFILE_IMAGE_MAX_PIXELS);
+});
 
 it('copies the production ini into the prod image', function (): void {
     expect(uploadLimitsDockerfileProdStage())->toMatch('#^COPY docker/php/conf/php\.prod\.ini /usr/local/etc/php/conf\.d/zz-app\.ini$#m');

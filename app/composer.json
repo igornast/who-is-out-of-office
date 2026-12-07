@@ -14,6 +14,8 @@
     "require": {
         "php": ">=8.5",
         "ext-ctype": "*",
+        "ext-exif": "*",
+        "ext-gd": "*",
         "ext-iconv": "*",
         "ext-sodium": "*",
         "doctrine/dbal": "^4.6.0",

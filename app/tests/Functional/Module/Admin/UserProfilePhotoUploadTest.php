@@ -13,12 +13,23 @@ beforeEach(function (): void {
     $this->user = $this->entityManager->getRepository(User::class)->findOneBy(['email' => 'user@whoisooo.app']);
 
     expect($this->user)->toBeInstanceOf(User::class);
+    $this->originalProfileImageUrl = $this->user->profileImageUrl;
 
     $this->client->loginUser($this->user);
     $this->crawler = $this->client->request('GET', '/app/user/profile');
 });
 
 afterEach(function (): void {
+    if (isset($this->storedPhotoPath) && is_file($this->storedPhotoPath)) {
+        unlink($this->storedPhotoPath);
+    }
+
+    $user = $this->entityManager->getRepository(User::class)->findOneBy(['email' => 'user@whoisooo.app']);
+    if ($user instanceof User) {
+        $user->profileImageUrl = $this->originalProfileImageUrl;
+        $this->entityManager->flush();
+    }
+
     ProfilePhotoFixture::cleanup();
 });
 
@@ -60,6 +71,23 @@ it('shows why an oversized photo was rejected next to the photo', function (): v
         ->and($reloadedUser->profileImageUrl)->toBe($profileImageUrlBefore);
 });
 
+it('explains that an unreadable photo was rejected', function (): void {
+    $profileImageUrlBefore = $this->user->profileImageUrl;
+    $form = $this->crawler->selectButton('Save Changes')->form();
+    $form['user_profile[profileImageFile]']->upload(ProfilePhotoFixture::undecodablePng());
+    $this->client->submit($form);
+
+    $this->entityManager->clear();
+    $reloadedUser = $this->entityManager->getRepository(User::class)->findOneBy(['email' => 'user@whoisooo.app']);
+    $message = "This photo can't be read. Animated images aren't supported. Choose a JPEG, PNG or still WebP photo.";
+
+    expect($this->client->getResponse()->getStatusCode())->toBe(422)
+        ->and($this->client->getCrawler()->filter('#profile-image-errors')->text())->toBe($message)
+        ->and(substr_count($this->client->getCrawler()->filter('body')->text(), $message))->toBe(1)
+        ->and($reloadedUser)->toBeInstanceOf(User::class)
+        ->and($reloadedUser->profileImageUrl)->toBe($profileImageUrlBefore);
+});
+
 it('saves the profile without a new photo and keeps the current one', function (): void {
     $profileImageUrlBefore = $this->user->profileImageUrl;
     $form = $this->crawler->selectButton('Save Changes')->form();
@@ -73,6 +101,28 @@ it('saves the profile without a new photo and keeps the current one', function (
         ->and($reloadedUser)->toBeInstanceOf(User::class)
         ->and($reloadedUser->firstName)->toBe('Johnny')
         ->and($reloadedUser->profileImageUrl)->toBe($profileImageUrlBefore);
+});
+
+it('stores an uploaded photo downscaled and without EXIF', function (): void {
+    $form = $this->crawler->selectButton('Save Changes')->form();
+    $photo = ProfilePhotoFixture::withExif(ProfilePhotoFixture::jpeg(1600, 1200), 1);
+    $form['user_profile[profileImageFile]']->upload($photo);
+    $this->client->submit($form);
+
+    $this->entityManager->clear();
+    $reloadedUser = $this->entityManager->getRepository(User::class)->findOneBy(['email' => 'user@whoisooo.app']);
+    $this->storedPhotoPath = sprintf(
+        '%s/public/uploads/profile_images/%s',
+        static::getContainer()->getParameter('kernel.project_dir'),
+        $reloadedUser->profileImageUrl,
+    );
+    $size = getimagesize($this->storedPhotoPath);
+
+    expect($this->client->getResponse()->getStatusCode())->toBe(302)
+        ->and($reloadedUser)->toBeInstanceOf(User::class)
+        ->and($size[0])->toBe(512)
+        ->and($size[1])->toBe(384)
+        ->and(file_get_contents($this->storedPhotoPath))->not->toContain("Exif\0\0");
 });
 
 it('answers 422 and keeps the typed values when a field is invalid', function (): void {

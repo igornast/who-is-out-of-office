@@ -28,6 +28,8 @@ The project runs in Docker with five services:
 
 The `docker/` directory is mounted read-only at `/var/docker` in the development `php` container for `UploadLimitsTest`. After pulling the compose change that adds this mount, recreate `php` with `docker compose up -d php` (this drops the development database) or `just test` fails.
 
+The `php` image includes the `exif` extension and GD with WebP support. After pulling this change, rebuild and recreate both services with `docker compose up -d --build php worker`; recreating `php` drops the development database. Without the rebuild, the `php` container fails to start because `docker/php/bin/dev-start-fpm` runs `composer install`, and `app/composer.json` requires `ext-exif`.
+
 Start services:
 ```bash
 docker-compose up -d
@@ -292,6 +294,8 @@ The application uses Symfony events for cross-cutting concerns:
 - User invitation system
 - Profile customization (working days, birthday, Slack integration)
 - The profile photo limit lives in `UserProfileDTO::PROFILE_IMAGE_MAX_SIZE_MB` and must change together with `php.prod.ini`, `php.local.ini`, `user.profile_image.too_large`, `user.profile_image.request_too_large`, `docker/nginx/tmpl.nginx.conf` and `docs/production-deployment.md`.
+- Photo uploads go through `UserFacadeInterface::storeProfileImage()` on both the profile page and admin user form; they are resized to at most 512 px on the longest edge and re-encoded without EXIF. Existing photos are untouched.
+- `UserProfileDTO::PROFILE_IMAGE_MAX_PIXELS` must change together with `memory_limit` in `php.prod.ini`, the `user.profile_image.too_many_pixels` message and `docs/production-deployment.md`. `UploadLimitsTest` checks that production `memory_limit` is at least 8 bytes per allowed pixel (`2 × 4 × PROFILE_IMAGE_MAX_PIXELS`), and `ImageProcessingExtensionsTest` checks the `exif` extension and GD JPEG/PNG/WebP support.
 - **Balance ledger**: every change to `user.currentLeaveBalance` goes through
   `UserFacadeInterface::recordBalanceChange(RecordBalanceChangeCommand)`, which takes a
   pessimistic write lock, resolves the user's open `leave_period`, writes an append-only

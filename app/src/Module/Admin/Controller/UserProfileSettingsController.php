@@ -29,8 +29,6 @@ class UserProfileSettingsController extends AbstractController
     public function __construct(
         #[Autowire('%profile_images_base_path%')]
         private readonly string $profileImagesBasePath,
-        #[Autowire('%kernel.project_dir%/public/%profile_images_base_path%')]
-        private readonly string $uploadDirectory,
         private readonly EntityManagerInterface $em,
         private readonly UserFacadeInterface $userFacade,
         private readonly HolidayFacadeInterface $holidayFacade,
@@ -57,10 +55,9 @@ class UserProfileSettingsController extends AbstractController
             }
 
             if ($dto->profileImageFile instanceof UploadedFile) {
-                $this->userFacade->deleteOldProfileImage($user->profileImageUrl);
-
                 $newFilename = sprintf('%s.%s', bin2hex(random_bytes(16)), $dto->profileImageFile->guessExtension());
-                $dto->profileImageFile->move($this->uploadDirectory, $newFilename);
+                $this->userFacade->storeProfileImage($dto->profileImageFile->getPathname(), $newFilename);
+                $this->userFacade->deleteOldProfileImage($user->profileImageUrl);
                 $user->profileImageUrl = $newFilename;
             }
 

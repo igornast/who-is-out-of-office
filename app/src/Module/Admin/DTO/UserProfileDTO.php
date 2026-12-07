@@ -14,8 +14,11 @@ class UserProfileDTO
     public const string REMOVE_IMAGE_FLAG = '1';
     public const int PROFILE_IMAGE_MAX_SIZE_MB = 15;
     public const int PROFILE_IMAGE_MAX_BYTES = self::PROFILE_IMAGE_MAX_SIZE_MB * 1_000_000;
+    public const int PROFILE_IMAGE_MAX_PIXELS = 25_000_000;
     public const array PROFILE_IMAGE_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
     public const string PROFILE_IMAGE_TOO_LARGE_MESSAGE = 'user.profile_image.too_large';
+    public const string PROFILE_IMAGE_TOO_MANY_PIXELS_MESSAGE = 'user.profile_image.too_many_pixels';
+    public const string PROFILE_IMAGE_NOT_PROCESSABLE_MESSAGE = 'user.profile_image.not_processable';
     public const string PROFILE_REQUEST_TOO_LARGE_MESSAGE = 'user.profile_image.request_too_large';
 
     /**
@@ -36,7 +39,10 @@ class UserProfileDTO
         public \DateTimeImmutable $absenceBalanceResetDay = new \DateTimeImmutable('first day of January next year midnight'),
         public ?HolidayCalendar $holidayCalendar = null,
         public ?string $subdivisionCode = null,
-        #[Assert\Image(maxSize: self::PROFILE_IMAGE_MAX_SIZE_MB.'M', mimeTypes: self::PROFILE_IMAGE_MIME_TYPES, maxSizeMessage: self::PROFILE_IMAGE_TOO_LARGE_MESSAGE, uploadIniSizeErrorMessage: self::PROFILE_IMAGE_TOO_LARGE_MESSAGE)]
+        #[Assert\Sequentially([
+            new Assert\Image(maxSize: self::PROFILE_IMAGE_MAX_SIZE_MB.'M', mimeTypes: self::PROFILE_IMAGE_MIME_TYPES, maxPixels: self::PROFILE_IMAGE_MAX_PIXELS, maxSizeMessage: self::PROFILE_IMAGE_TOO_LARGE_MESSAGE, uploadIniSizeErrorMessage: self::PROFILE_IMAGE_TOO_LARGE_MESSAGE, maxPixelsMessage: self::PROFILE_IMAGE_TOO_MANY_PIXELS_MESSAGE),
+            new Assert\Image(detectCorrupted: true, corruptedMessage: self::PROFILE_IMAGE_NOT_PROCESSABLE_MESSAGE),
+        ])]
         public ?UploadedFile $profileImageFile = null,
     ) {
     }
