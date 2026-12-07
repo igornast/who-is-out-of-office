@@ -55,6 +55,7 @@ Admin/
 │   ├── NewLeaveRequestFormType.php
 │   └── UserProfileType.php
 ├── Listener/
+│   ├── KeepProfileImageUnlessRemovedListener.php
 │   └── OnLoginCheckProfileListener.php
 ├── Twig/
 │   └── Components/
@@ -162,6 +163,7 @@ All forms use DTOs as `data_class`. Validation constraints live on the DTO.
 
 | Listener | Event | Description |
 |---|---|---|
+| `KeepProfileImageUnlessRemovedListener` | `FormEvents::POST_SUBMIT` on the admin user edit form | Keeps the stored photo when the photo field comes back empty, unless a stored file was removed |
 | `OnLoginCheckProfileListener` | `LoginSuccessEvent` | Blocks login if user has a pending (unactivated) invitation |
 
 ## Live Components
