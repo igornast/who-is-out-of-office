@@ -14,6 +14,7 @@ use App\Module\User\UseCase\Command\CreatePasswordResetTokenCommandHandler;
 use App\Module\User\UseCase\Command\DisconnectSlackCommandHandler;
 use App\Module\User\UseCase\Command\RegenerateCalendarSubscriptionCommandHandler;
 use App\Module\User\UseCase\Command\RemoveProfileImageCommandHandler;
+use App\Module\User\UseCase\Command\StoreProfileImageCommandHandler;
 use App\Module\User\UseCase\Command\RecordBalanceChangeCommandHandler;
 use App\Module\User\UseCase\Command\OpenInitialLeavePeriodCommandHandler;
 use App\Module\User\UseCase\Command\ResetAbsenceBalanceCommandHandler;
@@ -73,6 +74,7 @@ beforeEach(function (): void {
     $this->updateSlackMemberIdHandler = mock(UpdateSlackMemberIdCommandHandler::class);
     $this->disconnectSlackHandler = mock(DisconnectSlackCommandHandler::class);
     $this->removeProfileImageHandler = mock(RemoveProfileImageCommandHandler::class);
+    $this->storeProfileImageHandler = mock(StoreProfileImageCommandHandler::class);
     $this->createPasswordResetTokenHandler = mock(CreatePasswordResetTokenCommandHandler::class);
     $this->resetPasswordHandler = mock(ResetPasswordCommandHandler::class);
     $this->cleanupExpiredPasswordResetTokensHandler = mock(CleanupExpiredPasswordResetTokensCommandHandler::class);
@@ -132,6 +134,7 @@ beforeEach(function (): void {
         getBalanceLedgerForUserHandler: $this->getBalanceLedgerForUserHandler,
         getBalanceStatementHandler: $this->getBalanceStatementHandler,
         shouldRestoreBalanceForLeaveRequestHandler: $this->shouldRestoreBalanceForLeaveRequestHandler,
+        storeProfileImageHandler: $this->storeProfileImageHandler,
     );
 });
 
@@ -393,6 +396,15 @@ it('delegates deleteOldProfileImage to handler', function () {
         ->with('old-avatar.jpg');
 
     $this->facade->deleteOldProfileImage('old-avatar.jpg');
+});
+
+it('delegates storeProfileImage to handler', function () {
+    $this->storeProfileImageHandler
+        ->expects('handle')
+        ->once()
+        ->with('/tmp/source.jpg', 'avatar.jpg');
+
+    $this->facade->storeProfileImage('/tmp/source.jpg', 'avatar.jpg');
 });
 
 it('delegates createPasswordResetToken to handler', function () {

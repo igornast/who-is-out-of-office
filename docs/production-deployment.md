@@ -267,6 +267,24 @@ with `docker compose -f docker-compose.prod.yml up -d --build`. A plain restart 
 2M default. The profile page and the admin user form refuse photos over 15 MB in the browser.
 Uploads over 25 MB from browsers without JavaScript still get nginx's 413 page.
 
+New profile photos are resized to at most 512 px on the longest edge and stored without EXIF data
+or embedded ICC colour profiles. Without the profile, browsers read the colours as sRGB, so
+wide-gamut photos such as iPhone Display P3 images can look slightly duller. Photos already stored
+stay as they are. Photos over 25 megapixels are refused.
+
+The shipped PHP image includes the `exif` extension, GD with WebP support and `memory_limit=256M`,
+so you don't need to set that limit yourself. Use the rebuild command above to install these
+changes. A plain restart keeps the old image and old code, so uploads continue to work the old
+way: they are not resized and keep their EXIF data.
+
+On a host that runs PHP outside the shipped image, install GD with JPEG, PNG and WebP support and
+the `exif` extension, then set `memory_limit` to at least 256M. PHP's default is 128M. At that
+value, large accepted photos up to the 25-megapixel cap run out of memory while being decoded, so
+the upload ends in a server error rather than a validation message. Smaller photos still work.
+
+Because `composer.json` requires `ext-gd` and `ext-exif`, `composer install` fails on a host
+without them.
+
 Deactivated users can't log in, and an active session ends on the user's next request after
 deactivation. The `is_active` column was added without a backfill, so on older installs some
 people may still have it set to `0`. Before you upgrade, run this read-only query to list the

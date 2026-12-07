@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Infrastructure\Doctrine\Entity\HolidayCalendar;
 use App\Infrastructure\Doctrine\Entity\User;
 use App\Module\Admin\Controller\UserProfileSettingsController;
+use App\Tests\_fixtures\ProfilePhotoFixture;
 use App\Shared\Facade\AppSettingsFacadeInterface;
 use App\Shared\Facade\HolidayFacadeInterface;
 use App\Shared\Facade\UserFacadeInterface;
@@ -17,6 +18,7 @@ use Symfony\Component\Form\FormInterface;
 use Symfony\Component\Form\FormView;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
+use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\Session\Flash\FlashBagInterface;
 use Symfony\Component\HttpFoundation\Session\Session;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
@@ -29,7 +31,6 @@ use Twig\Environment;
 beforeEach(function (): void {
     $this->em = mock(EntityManagerInterface::class);
     $this->userFacade = mock(UserFacadeInterface::class);
-    $this->userFacade->allows('deleteOldProfileImage');
     $this->icalUrlGenerator = mock(IcalSubscriptionUrlGenerator::class);
     $this->icalUrlGenerator->allows('generateForUser')->andReturn('https://example.com/cal.ics');
     $this->translator = mock(TranslatorInterface::class);
@@ -100,7 +101,6 @@ beforeEach(function (): void {
 
     $this->controller = new UserProfileSettingsController(
         profileImagesBasePath: 'uploads/profile_images',
-        uploadDirectory: '/tmp/uploads',
         em: $this->em,
         userFacade: $this->userFacade,
         holidayFacade: $this->holidayFacade,
@@ -109,6 +109,10 @@ beforeEach(function (): void {
         translator: $this->translator,
     );
     $this->controller->setContainer($container);
+});
+
+afterEach(function (): void {
+    ProfilePhotoFixture::cleanup();
 });
 
 it('maps isEmailNotificationsEnabled from DTO to entity on form submit', function (): void {
@@ -126,6 +130,41 @@ it('maps isEmailNotificationsEnabled from DTO to entity on form submit', functio
     ($this->controller)(Request::create('/app/user/profile', 'POST'));
 
     expect($this->user->isEmailNotificationsEnabled)->toBeTrue();
+});
+
+it('stores a new photo through the user facade before deleting the old one', function (): void {
+    $this->user->profileImageUrl = 'old.jpg';
+    $photoPath = ProfilePhotoFixture::jpeg(10, 10);
+    $uploadedFile = new UploadedFile($photoPath, 'me.jpg', 'image/jpeg', null, true);
+    $storedFilename = null;
+
+    $this->form->allows('handleRequest')->andReturnUsing(function () use ($uploadedFile) {
+        $this->capturedDto->profileImageFile = $uploadedFile;
+
+        return $this->form;
+    });
+    $this->form->allows('isSubmitted')->andReturn(true);
+    $this->form->allows('isValid')->andReturn(true);
+
+    $this->userFacade->expects('storeProfileImage')
+        ->once()
+        ->with($photoPath, Mockery::on(function (string $filename) use (&$storedFilename): bool {
+            $storedFilename = $filename;
+
+            return 1 === preg_match('/^[0-9a-f]{32}\.jpg$/', $filename);
+        }))
+        ->ordered();
+    $this->userFacade->expects('deleteOldProfileImage')
+        ->once()
+        ->with('old.jpg')
+        ->ordered();
+    $this->em->expects('persist')->once();
+    $this->em->expects('flush')->once();
+
+    ($this->controller)(Request::create('/app/user/profile', 'POST'));
+
+    expect($storedFilename)->toMatch('/^[0-9a-f]{32}\.jpg$/')
+        ->and($this->user->profileImageUrl)->toBe($storedFilename);
 });
 
 it('maps subdivisionCode from DTO to entity on form submit', function (): void {

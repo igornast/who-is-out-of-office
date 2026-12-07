@@ -107,6 +107,8 @@ interface UserFacadeInterface
 
     public function deleteOldProfileImage(?string $currentProfileImageUrl): void;
 
+    public function storeProfileImage(string $sourcePath, string $fileName): void;
+
     public function createPasswordResetToken(string $email): ?string;
 
     public function resetPassword(string $token, string $plainPassword): bool;

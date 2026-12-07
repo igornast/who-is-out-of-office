@@ -1,6 +1,8 @@
 user:
     profile_image:
         too_large: 'This photo is too large. The maximum size is 15 MB.'
+        too_many_pixels: 'This photo has too many pixels. Choose one up to 25 megapixels.'
+        not_processable: "This photo can't be read. Animated images aren't supported. Choose a JPEG, PNG or still WebP photo."
         request_too_large: 'Nothing was saved because the photo is larger than 15 MB. Choose a smaller photo and make your changes again.'
     adjust_balance:
         validation:

@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Infrastructure\Doctrine\Entity\User;
 use App\Module\Admin\Controller\UserCrudController;
 use App\Module\Admin\DTO\UserProfileDTO;
+use App\Tests\_fixtures\ProfilePhotoFixture;
 use App\Shared\Enum\RoleEnum;
 use App\Shared\Facade\AppSettingsFacadeInterface;
 use App\Shared\Facade\UserFacadeInterface;
@@ -13,6 +14,7 @@ use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Crud;
 use EasyCorp\Bundle\EasyAdminBundle\Field\ImageField;
+use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
@@ -56,13 +58,38 @@ it('limits admin profile photo uploads like the profile page', function (): void
     $uploadField = adminProfilePhotoUploadField($controller);
 
     $constraints = $uploadField->getAsDto()->getCustomOption(ImageField::OPTION_FILE_CONSTRAINTS);
-    $imageConstraint = array_find($constraints, fn (mixed $constraint): bool => $constraint instanceof Assert\Image);
+    $sequentially = array_find($constraints, fn (mixed $constraint): bool => $constraint instanceof Assert\Sequentially);
+    $imageConstraint = $sequentially?->constraints[0];
+    $decodeConstraint = $sequentially?->constraints[1];
 
     expect($imageConstraint)->toBeInstanceOf(Assert\Image::class)
         ->and($imageConstraint->maxSize)->toBe(UserProfileDTO::PROFILE_IMAGE_MAX_BYTES)
         ->and($imageConstraint->mimeTypes)->toBe(UserProfileDTO::PROFILE_IMAGE_MIME_TYPES)
         ->and($imageConstraint->maxSizeMessage)->toBe(UserProfileDTO::PROFILE_IMAGE_TOO_LARGE_MESSAGE)
-        ->and($imageConstraint->uploadIniSizeErrorMessage)->toBe(UserProfileDTO::PROFILE_IMAGE_TOO_LARGE_MESSAGE);
+        ->and($imageConstraint->uploadIniSizeErrorMessage)->toBe(UserProfileDTO::PROFILE_IMAGE_TOO_LARGE_MESSAGE)
+        ->and($imageConstraint->maxPixels)->toBe(UserProfileDTO::PROFILE_IMAGE_MAX_PIXELS)
+        ->and($imageConstraint->maxPixelsMessage)->toBe(UserProfileDTO::PROFILE_IMAGE_TOO_MANY_PIXELS_MESSAGE)
+        ->and($decodeConstraint)->toBeInstanceOf(Assert\Image::class)
+        ->and($decodeConstraint->detectCorrupted)->toBeTrue()
+        ->and($decodeConstraint->corruptedMessage)->toBe(UserProfileDTO::PROFILE_IMAGE_NOT_PROCESSABLE_MESSAGE);
+});
+
+it('stores admin photo uploads through the user facade', function (): void {
+    $this->translator->allows('trans')->andReturn('');
+    $controller = new UserCrudController(
+        roleTranslator: $this->roleTranslator,
+        passwordHasher: $this->passwordHasher,
+        urlGenerator: $this->urlGenerator,
+        csrfTokenManager: $this->csrfTokenManager,
+        appSettingsFacade: $this->appSettingsFacade,
+        userFacade: $this->userFacade,
+        translator: $this->translator,
+    );
+    $file = new UploadedFile(ProfilePhotoFixture::jpeg(10, 10), 'me.jpg', 'image/jpeg', null, true);
+    $this->userFacade->expects('storeProfileImage')->once()->with($file->getPathname(), 'me-uuid.jpg');
+
+    $uploadNew = adminProfilePhotoUploadField($controller)->getAsDto()->getFormTypeOption('upload_new');
+    $uploadNew($file, '/any/dir/', 'me-uuid.jpg');
 });
 
 it('tells the admin the photo limit and checks it in the browser', function (): void {

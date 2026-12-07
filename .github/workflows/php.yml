@@ -41,7 +41,7 @@ jobs:
               with:
                 php-version: ${{ env.default-php-version }}
                 tools: composer, phpunit-bridge
-                extensions: mbstring, xml, ctype, iconv, intl, pdo_mysql
+                extensions: mbstring, xml, ctype, iconv, intl, pdo_mysql, gd, exif
 
             - name: Get composer cache directory
               id: composer-cache

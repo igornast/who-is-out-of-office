@@ -58,15 +58,36 @@ it('rejects a photo one byte over the limit with a message naming 15 MB', functi
 });
 
 it('keeps the constraint, the byte constant and the message in sync', function (): void {
-    $constraint = new ReflectionProperty(UserProfileDTO::class, 'profileImageFile')
-        ->getAttributes(Assert\Image::class)[0]->newInstance();
+    $constraints = new ReflectionProperty(UserProfileDTO::class, 'profileImageFile')
+        ->getAttributes(Assert\Sequentially::class)[0]->newInstance()->constraints;
+    $constraint = $constraints[0];
     $messages = Yaml::parseFile(dirname(__DIR__, 5).'/translations/validators.en.yaml');
 
     expect($constraint->maxSize)->toBe(UserProfileDTO::PROFILE_IMAGE_MAX_BYTES)
         ->and($constraint->maxSizeMessage)->toBe(UserProfileDTO::PROFILE_IMAGE_TOO_LARGE_MESSAGE)
         ->and($constraint->uploadIniSizeErrorMessage)->toBe(UserProfileDTO::PROFILE_IMAGE_TOO_LARGE_MESSAGE)
+        ->and($constraint->maxPixels)->toBe(UserProfileDTO::PROFILE_IMAGE_MAX_PIXELS)
+        ->and($constraint->maxPixelsMessage)->toBe(UserProfileDTO::PROFILE_IMAGE_TOO_MANY_PIXELS_MESSAGE)
         ->and($messages['user']['profile_image']['too_large'])->toContain(sprintf('%d MB', UserProfileDTO::PROFILE_IMAGE_MAX_SIZE_MB))
-        ->and($messages['user']['profile_image']['request_too_large'])->toContain(sprintf('%d MB', UserProfileDTO::PROFILE_IMAGE_MAX_SIZE_MB));
+        ->and($messages['user']['profile_image']['request_too_large'])->toContain(sprintf('%d MB', UserProfileDTO::PROFILE_IMAGE_MAX_SIZE_MB))
+        ->and($messages['user']['profile_image']['too_many_pixels'])->toContain(sprintf('%d megapixels', UserProfileDTO::PROFILE_IMAGE_MAX_PIXELS / 1_000_000));
+});
+
+it('rejects a photo with more pixels than the cap without decoding it', function (): void {
+    $photo = new UploadedFile(ProfilePhotoFixture::pngHeaderOnly(10000, 6000), 'photo.png', 'image/png', null, true);
+    $violations = $this->validator->validateProperty(new UserProfileDTO(profileImageFile: $photo), 'profileImageFile');
+
+    expect($violations)->toHaveCount(1)
+        ->and((string) $violations[0]->getMessage())->toBe('This photo has too many pixels. Choose one up to 25 megapixels.')
+        ->and((string) $violations[0]->getMessage())->not->toContain("This photo can't be read.");
+});
+
+it('rejects a file that looks like an image but cannot be decoded', function (): void {
+    $photo = new UploadedFile(ProfilePhotoFixture::undecodablePng(), 'photo.png', 'image/png', null, true);
+    $violations = $this->validator->validateProperty(new UserProfileDTO(profileImageFile: $photo), 'profileImageFile');
+
+    expect($violations)->toHaveCount(1)
+        ->and((string) $violations[0]->getMessage())->toBe("This photo can't be read. Animated images aren't supported. Choose a JPEG, PNG or still WebP photo.");
 });
 
 it('accepts PNG and WebP photos of exactly the limit', function (string $contents, string $mimeType): void {
