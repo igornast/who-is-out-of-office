@@ -11,7 +11,6 @@ use App\Shared\Facade\UserFacadeInterface;
 use App\Shared\Service\RoleTranslator;
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
-use Doctrine\ORM\UnitOfWork;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Crud;
 use EasyCorp\Bundle\EasyAdminBundle\Field\ImageField;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
@@ -247,10 +246,7 @@ it('stores only the user role when every checkbox was cleared on update', functi
         profileImageUrl: 'a.png',
         roles: [],
     );
-    $unitOfWork = mock(UnitOfWork::class);
     $entityManager = mock(EntityManagerInterface::class);
-    $entityManager->expects('getUnitOfWork')->once()->andReturn($unitOfWork);
-    $unitOfWork->expects('getOriginalEntityData')->once()->with($user)->andReturn(['profileImageUrl' => 'a.png']);
     $entityManager->expects('persist')->once()->with(Mockery::on(
         fn (User $persistedUser): bool => $persistedUser === $user
             && $persistedUser->roles === [RoleEnum::User->value]
@@ -282,10 +278,7 @@ it('does not duplicate the user role on update', function (): void {
         profileImageUrl: 'a.png',
         roles: [RoleEnum::User->value, RoleEnum::Manager->value, RoleEnum::User->value],
     );
-    $unitOfWork = mock(UnitOfWork::class);
     $entityManager = mock(EntityManagerInterface::class);
-    $entityManager->expects('getUnitOfWork')->once()->andReturn($unitOfWork);
-    $unitOfWork->expects('getOriginalEntityData')->once()->with($user)->andReturn(['profileImageUrl' => 'a.png']);
     $entityManager->expects('persist')->once()->with($user);
     $entityManager->expects('flush')->once();
 
@@ -314,10 +307,7 @@ it('keeps the stored roles a plain list when a duplicate comes before the user r
         profileImageUrl: 'a.png',
         roles: [RoleEnum::Admin->value, RoleEnum::Admin->value, RoleEnum::Manager->value],
     );
-    $unitOfWork = mock(UnitOfWork::class);
     $entityManager = mock(EntityManagerInterface::class);
-    $entityManager->expects('getUnitOfWork')->once()->andReturn($unitOfWork);
-    $unitOfWork->expects('getOriginalEntityData')->once()->with($user)->andReturn(['profileImageUrl' => 'a.png']);
     $entityManager->expects('persist')->once()->with($user);
     $entityManager->expects('flush')->once();
 

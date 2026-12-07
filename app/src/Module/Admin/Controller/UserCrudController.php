@@ -7,6 +7,7 @@ namespace App\Module\Admin\Controller;
 use App\Infrastructure\Doctrine\Entity\User;
 use App\Module\Admin\Constants\UserSettings;
 use App\Module\Admin\DTO\UserProfileDTO;
+use App\Module\Admin\Listener\KeepProfileImageUnlessRemovedListener;
 use App\Shared\Enum\RoleEnum;
 use App\Shared\Facade\AppSettingsFacadeInterface;
 use App\Shared\Facade\UserFacadeInterface;
@@ -17,6 +18,9 @@ use EasyCorp\Bundle\EasyAdminBundle\Config\Action;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Actions;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Crud;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Filters;
+use EasyCorp\Bundle\EasyAdminBundle\Config\KeyValueStore;
+use EasyCorp\Bundle\EasyAdminBundle\Context\AdminContext;
+use EasyCorp\Bundle\EasyAdminBundle\Dto\EntityDto;
 use EasyCorp\Bundle\EasyAdminBundle\Field\AssociationField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\BooleanField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\ChoiceField;
@@ -28,6 +32,8 @@ use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
 use EasyCorp\Bundle\EasyAdminBundle\Filter\ChoiceFilter;
 use Ramsey\Uuid\Uuid;
 use Symfony\Component\ExpressionLanguage\Expression;
+use Symfony\Component\Form\FormBuilderInterface;
+use Symfony\Component\Form\FormEvents;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
@@ -241,6 +247,21 @@ class UserCrudController extends AppAbstractCrudController
     }
 
     /**
+     * @param EntityDto<User>    $entityDto
+     * @param AdminContext<User> $context
+     */
+    public function createEditFormBuilder(EntityDto $entityDto, KeyValueStore $formOptions, AdminContext $context): FormBuilderInterface
+    {
+        $builder = parent::createEditFormBuilder($entityDto, $formOptions, $context);
+        $builder->addEventListener(
+            FormEvents::POST_SUBMIT,
+            new KeepProfileImageUnlessRemovedListener($entityDto->getInstance()?->profileImageUrl),
+        );
+
+        return $builder;
+    }
+
+    /**
      * @param User $entityInstance
      */
     public function persistEntity(EntityManagerInterface $entityManager, $entityInstance): void
@@ -279,11 +300,6 @@ class UserCrudController extends AppAbstractCrudController
 
         if (isset($entityInstance->plainPassword)) {
             $entityInstance->password = $this->passwordHasher->hashPassword($entityInstance, $entityInstance->plainPassword);
-        }
-
-        $existingUser = $entityManager->getUnitOfWork()->getOriginalEntityData($entityInstance);
-        if (empty($entityInstance->profileImageUrl) && !empty($existingUser['profileImageUrl'])) {
-            $entityInstance->profileImageUrl = $existingUser['profileImageUrl'];
         }
 
         parent::updateEntity($entityManager, $entityInstance);
