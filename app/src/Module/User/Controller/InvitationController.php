@@ -10,6 +10,7 @@ use App\Module\User\Repository\InvitationRepositoryInterface;
 use App\Shared\DTO\InvitationDTO;
 use App\Shared\Facade\UserFacadeInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -19,6 +20,8 @@ use Symfony\Component\Routing\Attribute\Route;
 class InvitationController extends AbstractController
 {
     public function __construct(
+        #[Autowire(param: 'slack.enabled')]
+        private readonly bool $slackEnabled,
         private readonly InvitationRepositoryInterface $invitationRepository,
         private readonly UserFacadeInterface $userFacade,
     ) {
@@ -36,7 +39,9 @@ class InvitationController extends AbstractController
             throw new NotFoundHttpException();
         }
 
-        $form = $this->createForm(UserInvitationType::class, new UserInvitationRequestDTO('', '', ''));
+        $form = $this->createForm(UserInvitationType::class, new UserInvitationRequestDTO('', '', ''), [
+            'slack_enabled' => $this->slackEnabled,
+        ]);
         $form->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {

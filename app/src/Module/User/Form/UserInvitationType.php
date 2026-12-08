@@ -28,7 +28,9 @@ class UserInvitationType extends AbstractType
                 'widget' => 'single_text',
                 'label' => 'invitation.field.birth_date',
                 'required' => false,
-                'help' => 'invitation.field.birth_date_help',
+                'help' => $options['slack_enabled']
+                    ? 'invitation.field.birth_date_help'
+                    : 'invitation.field.birth_date_help_without_slack',
             ])
             ->add('password', RepeatedType::class, [
                 'type' => PasswordType::class,
@@ -42,7 +44,9 @@ class UserInvitationType extends AbstractType
     {
         $resolver->setDefaults([
             'data_class' => UserInvitationRequestDTO::class,
+            'slack_enabled' => true,
             'translation_domain' => 'messages',
         ]);
+        $resolver->setAllowedTypes('slack_enabled', 'bool');
     }
 }

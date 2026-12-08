@@ -1,4 +1,8 @@
+parameters:
+    slack.disabled_dsn: 'null://null'
+    slack.empty_dsn: ''
+
 framework:
     notifier:
         chatter_transports:
-            slack: '%env(SLACK_DSN)%'
+            slack: '%env(default:slack.disabled_dsn:trim:SLACK_DSN)%'

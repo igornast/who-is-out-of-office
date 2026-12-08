@@ -170,7 +170,8 @@ settings (or now, after a read failure), so a change never sends a catch-up dige
 that. A new slot that already passed this week waits until next week. Settings are
 written atomically (temp file and rename) because the worker reads the same file. The settings
 directory must be writable by the PHP user; a single-file bind mount of `APP_SETTINGS_FILE` is
-not supported. Production must run:
+not supported. The schedule still fires when `SLACK_ENABLED=false`, but the digest sends nothing;
+its day, time and timezone fields are hidden in App Settings. Production must run:
 
 ```bash
 php bin/console messenger:consume scheduler_default scheduler_weekly_digest async
@@ -370,6 +371,7 @@ TRUSTED_HOSTS=         # optional regex of allowed Host headers, e.g. '^leave\.e
 ```
 
 #### Slack Integration
+- **Enabled switch**: `SLACK_ENABLED` defaults to `true`. Missing, empty or whitespace-only values keep Slack on, as do `true`, `yes`, `on` (any case) and any non-zero number. Anything else, a typo included, turns it off. When off, the profile Slack row and modal, App Settings Slack and weekly digest cards, topbar status, dashboard Slack card and integrations Slack card are hidden. Profile birthday and work-anniversary help, and invitation birthday help, use dashboard wording instead. Facade sends, `slack:sync-statuses` and `slack:weekly_digest` do nothing, and clicks on old Slack messages get an empty response. Stored settings stay as they are. The admin-token store, revoke and presence check are not guarded.
 - **Approval workflow**: Managers can approve/reject leave requests via Slack buttons
 - **Weekly digest**: Scheduled summary of absences and birthdays
 - **Status sync**: `slack:sync-statuses` (every 20 min) sets statuses for approved leave and public holidays; holiday statuses are tracked in `slack_holiday_status`; leave takes priority.
@@ -383,7 +385,10 @@ SLACK_DSN=
 SLACK_SIGNING_SECRET=
 SLACK_AR_APPROVE_CHANNEL_ID=
 SLACK_AR_HR_DIGEST_CHANNEL_ID=
+SLACK_ENABLED=true
 ```
+
+Tests override environment values per case with `App\Tests\_fixtures\EnvOverride::run()`. `.env.test` sets `SLACK_DSN="null://null"`, so empty-DSN cases live in `EmptySlackDsnTest`. The integrations page checks only whether an admin token is stored (`SlackFacadeInterface::hasAdminToken()`), not its decrypted value.
 
 #### iCal Export
 - Leave requests can be exported as iCalendar feeds

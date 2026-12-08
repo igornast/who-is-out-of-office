@@ -66,6 +66,7 @@ it('flashes success and redirects when the settings write succeeds', function ()
 
     $controller = new SaveOutcomeTestableAppSettingsController(
         settingFilename: '/tmp/app_setting.yaml',
+        slackEnabled: true,
         appSettingsFacade: $facade,
         logger: $logger,
         translator: $translator,

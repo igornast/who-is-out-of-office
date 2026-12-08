@@ -62,7 +62,9 @@ class UserProfileType extends AbstractType
             ->add('birthDate', DateType::class, [
                 'label' => 'crud.user_profile.field.birth_date',
                 'required' => false,
-                'help' => 'crud.user_profile.field.birth_date_help',
+                'help' => $options['slack_enabled']
+                    ? 'crud.user_profile.field.birth_date_help'
+                    : 'crud.user_profile.field.birth_date_help_without_slack',
             ])
 
             ->add('contractStartedAt', DateType::class, [
@@ -80,7 +82,9 @@ class UserProfileType extends AbstractType
             ->add('hasCelebrateWorkAnniversary', CheckboxType::class, [
                 'label' => 'crud.user_profile.field.has_celebrate_work_anniversary',
                 'required' => false,
-                'help' => 'crud.user_profile.field.has_celebrate_work_anniversary_help',
+                'help' => $options['slack_enabled']
+                    ? 'crud.user_profile.field.has_celebrate_work_anniversary_help'
+                    : 'crud.user_profile.field.has_celebrate_work_anniversary_help_without_slack',
             ])
             ->add('isEmailNotificationsEnabled', CheckboxType::class, [
                 'label' => 'crud.user_profile.field.is_email_notifications_enabled',
@@ -102,8 +106,10 @@ class UserProfileType extends AbstractType
             'current_holiday_calendar' => null,
             'data_class' => UserProfileDTO::class,
             'post_max_size_message' => UserProfileDTO::PROFILE_REQUEST_TOO_LARGE_MESSAGE,
+            'slack_enabled' => true,
             'translation_domain' => 'admin',
         ]);
         $resolver->setAllowedTypes('current_holiday_calendar', ['null', HolidayCalendar::class]);
+        $resolver->setAllowedTypes('slack_enabled', 'bool');
     }
 }

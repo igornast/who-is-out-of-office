@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Module\User\DTO\UserInvitationRequestDTO;
 use App\Module\User\Form\UserInvitationType;
 use Symfony\Component\Form\Test\TypeTestCase;
+use Symfony\Component\OptionsResolver\Exception\InvalidOptionsException;
 
 uses(TypeTestCase::class);
 
@@ -67,4 +68,24 @@ it('sets correct data class', function () {
     $form = $this->factory->create(UserInvitationType::class);
 
     expect($form->getConfig()->getOption('data_class'))->toBe(UserInvitationRequestDTO::class);
+});
+
+it('enables Slack help text by default', function (): void {
+    $form = $this->factory->create(UserInvitationType::class);
+
+    expect($form->getConfig()->getOption('slack_enabled'))->toBeTrue()
+        ->and($form->get('birthdate')->getConfig()->getOption('help'))
+        ->toBe('invitation.field.birth_date_help');
+});
+
+it('uses help text without Slack when Slack is disabled', function (): void {
+    $form = $this->factory->create(UserInvitationType::class, null, ['slack_enabled' => false]);
+
+    expect($form->get('birthdate')->getConfig()->getOption('help'))
+        ->toBe('invitation.field.birth_date_help_without_slack');
+});
+
+it('rejects a non-bool slack_enabled option', function (): void {
+    expect(fn () => $this->factory->create(UserInvitationType::class, null, ['slack_enabled' => 'no']))
+        ->toThrow(InvalidOptionsException::class);
 });

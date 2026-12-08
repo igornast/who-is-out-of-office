@@ -30,7 +30,11 @@ beforeEach(function (): void {
     $this->form->allows('createView')->andReturn(mock(FormView::class));
 
     $formFactory = mock(FormFactoryInterface::class);
-    $formFactory->allows('create')->andReturn($this->form);
+    $formFactory->allows('create')->andReturnUsing(function (string $type, mixed $data = null, array $options = []) {
+        $this->capturedOptions = $options;
+
+        return $this->form;
+    });
 
     $urlGenerator = mock(UrlGeneratorInterface::class);
     $urlGenerator->allows('generate')->andReturn('/redirect-url');
@@ -59,8 +63,10 @@ beforeEach(function (): void {
     $container->allows('get')->with('twig')->andReturn($twig);
     $container->allows('get')->with('security.token_storage')->andReturn($this->tokenStorage);
 
+    $this->container = $container;
     $this->controller = new InvitationController(
         invitationRepository: $this->invitationRepository,
+        slackEnabled: true,
         userFacade: $this->userFacade,
     );
     $this->controller->setContainer($container);
@@ -114,6 +120,7 @@ it('redirects an already-authenticated user to the dashboard without touching th
 
     $controller = new InvitationController(
         invitationRepository: $this->invitationRepository,
+        slackEnabled: true,
         userFacade: $this->userFacade,
     );
     $controller->setContainer($container);
@@ -138,4 +145,23 @@ it('accepts invitation and redirects to dashboard after valid form submission', 
     $response = ($this->controller)('some-token', Request::create('/invitation/some-token', 'POST'));
 
     expect($response->getStatusCode())->toBe(302);
+});
+
+it('passes the Slack enabled option to the invitation form', function (): void {
+    $this->invitationRepository->expects('findOneByToken')->andReturn(buildInvitationDTO());
+    $this->form->allows('handleRequest');
+    $this->form->allows('isSubmitted')->andReturn(false);
+
+    $this->controller = new InvitationController(
+        invitationRepository: $this->invitationRepository,
+        slackEnabled: false,
+        userFacade: $this->userFacade,
+    );
+    $this->controller->setContainer($this->container);
+
+    $response = ($this->controller)('some-token', Request::create('/invitation/some-token'));
+
+    expect($response->getStatusCode())->toBe(200)
+        ->and($this->capturedOptions)->toHaveKey('slack_enabled')
+        ->and($this->capturedOptions['slack_enabled'])->toBeFalse();
 });

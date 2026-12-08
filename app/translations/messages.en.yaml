@@ -128,6 +128,7 @@ invitation:
         last_name: Last Name
         birth_date: Date of Birth
         birth_date_help: If you enter a birthdate, our OOO Slackbot will automatically send a friendly reminder to your teammates before your birthday.
+        birth_date_help_without_slack: If you enter a birthdate, your birthday (day and month only) shows under "Time to celebrate" on everyone's dashboard in the days before it.
         password: Password
         password_repeat: Repeat Password
 

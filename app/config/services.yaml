@@ -1,5 +1,7 @@
 parameters:
     profile_images_base_path: 'uploads/profile_images'
+    slack.enabled_default: true
+    slack.enabled: '%env(bool:default:slack.enabled_default:trim:SLACK_ENABLED)%'
 
 services:
     _defaults:

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Infrastructure\Doctrine\Entity\Invitation;
 use App\Infrastructure\Doctrine\Entity\User;
+use App\Tests\_fixtures\EnvOverride;
 
 beforeEach(function (): void {
     $kernel = static::bootKernel();
@@ -36,6 +37,32 @@ it('returns 404 for an invalid token', function (): void {
     $content = $client->getCrawler()->text();
 
     expect($content)->toContain('NotFoundHttpException');
+});
+
+it('does not mention Slackbot in the invitation form when Slack is disabled', function (): void {
+    EnvOverride::run('SLACK_ENABLED', 'false', function (): void {
+        static::ensureKernelShutdown();
+        $client = static::createClient();
+        $response = $client->request('GET', '/invitation/test-invitation-token-validation');
+
+        $content = $response->text();
+        $neutralHelp = static::getContainer()->get('translator')->trans(
+            'invitation.field.birth_date_help_without_slack',
+            domain: 'messages',
+        );
+
+        expect($content)
+            ->not->toContain('Slackbot')
+            ->toContain($neutralHelp);
+    });
+});
+
+it('mentions Slackbot in the invitation form by default', function (): void {
+    static::ensureKernelShutdown();
+    $client = static::createClient();
+    $response = $client->request('GET', '/invitation/test-invitation-token-validation');
+
+    expect($response->text())->toContain('Slackbot');
 });
 
 it('completes the invitation and activates the user account', function (): void {
