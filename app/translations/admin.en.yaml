@@ -389,12 +389,14 @@ crud:
             subdivision_code_help: "Select your region to see only national and region-specific holidays."
             birth_date: Birth Date
             birth_date_help: If you enter a birthdate, our OOO Slackbot will automatically send a friendly reminder to your teammates before your birthday. This helps everyone celebrate together.
+            birth_date_help_without_slack: If you enter a birthdate, your birthday (day and month only) shows under "Time to celebrate" on everyone's dashboard in the days before it.
             contract_started_at: Contract Start Date
             contract_started_at_help: Your contract start date is set by HR.
             absence_balance_reset_day: Next Absence Balance Reset
             absence_balance_reset_day_help: The next date when your absence balance will be reset. This is set by HR.
             has_celebrate_work_anniversary: Celebrate my work anniversary
             has_celebrate_work_anniversary_help: Tick this box if you want the OOO Slackbot to send a friendly reminder to your teammates each year.
+            has_celebrate_work_anniversary_help_without_slack: Tick this box to show your work anniversary under "Work Anniversaries" on everyone's dashboard each year.
             is_email_notifications_enabled: Receive email notifications
             is_email_notifications_enabled_help: When enabled, you will receive email notifications for leave request updates.
             profile_image: Profile Image

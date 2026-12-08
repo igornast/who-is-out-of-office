@@ -90,6 +90,7 @@ beforeEach(function (): void {
     $container->allows('get')->with('form.factory')->andReturn($formFactory);
     $container->allows('get')->with('router')->andReturn($urlGenerator);
     $container->allows('get')->with('request_stack')->andReturn($requestStack);
+    $this->container = $container;
     $this->renderedContext = [];
     $this->twig = mock(Environment::class);
     $this->twig->allows('render')->andReturnUsing(function (string $name, array $context): string {
@@ -101,6 +102,7 @@ beforeEach(function (): void {
 
     $this->controller = new UserProfileSettingsController(
         profileImagesBasePath: 'uploads/profile_images',
+        slackEnabled: true,
         em: $this->em,
         userFacade: $this->userFacade,
         holidayFacade: $this->holidayFacade,
@@ -229,4 +231,25 @@ it('passes the current holiday calendar to the profile form', function (): void 
 
     expect($this->capturedOptions)->toHaveKey('current_holiday_calendar')
         ->and($this->capturedOptions['current_holiday_calendar'])->toBe($this->user->holidayCalendar);
+});
+
+it('passes the Slack enabled option to the profile form', function (): void {
+    $this->controller = new UserProfileSettingsController(
+        profileImagesBasePath: 'uploads/profile_images',
+        slackEnabled: false,
+        em: $this->em,
+        userFacade: $this->userFacade,
+        holidayFacade: $this->holidayFacade,
+        appSettingsFacade: $this->appSettingsFacade,
+        icalSubscriptionUrlGenerator: $this->icalUrlGenerator,
+        translator: $this->translator,
+    );
+    $this->controller->setContainer($this->container);
+    $this->form->allows('handleRequest')->andReturnSelf();
+    $this->form->allows('isSubmitted')->andReturn(false);
+
+    ($this->controller)(Request::create('/app/user/profile'));
+
+    expect($this->capturedOptions)->toHaveKey('slack_enabled')
+        ->and($this->capturedOptions['slack_enabled'])->toBeFalse();
 });

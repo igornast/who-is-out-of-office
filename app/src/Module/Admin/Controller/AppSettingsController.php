@@ -23,6 +23,8 @@ class AppSettingsController extends AbstractController
     public function __construct(
         #[Autowire(env: 'resolve:APP_SETTINGS_FILE')]
         private readonly string $settingFilename,
+        #[Autowire(param: 'slack.enabled')]
+        private readonly bool $slackEnabled,
         private readonly AppSettingsFacadeInterface $appSettingsFacade,
         private readonly LoggerInterface $logger,
         private readonly TranslatorInterface $translator,
@@ -32,7 +34,9 @@ class AppSettingsController extends AbstractController
     public function __invoke(Request $request): Response
     {
         $settingsDTO = $this->appSettingsFacade->getAllSettings();
-        $form = $this->createForm(AppSettingsFormType::class, $settingsDTO);
+        $form = $this->createForm(AppSettingsFormType::class, $settingsDTO, [
+            'slack_enabled' => $this->slackEnabled,
+        ]);
 
         $form->handleRequest($request);
         if ($form->isSubmitted() && $form->isValid()) {

@@ -291,6 +291,7 @@
                             {{ 'dropdown.appearance'|trans(domain: 'admin') }}
                         </a>
                     {% endif %}
+                    {% if slack_enabled %}
                     {% if _topbar_user.slackIntegration is not null %}
                         <a class="avatar-dropdown-status"
                            href="{{ path('app_user_profile') }}#slack"
@@ -305,6 +306,7 @@
                             <span class="avatar-dropdown-status-dot disconnected"></span>
                             {{ 'dropdown.slack_not_configured'|trans(domain: 'admin') }}
                         </a>
+                    {% endif %}
                     {% endif %}
                 </div>
                 <div class="avatar-dropdown-theme">

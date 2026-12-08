@@ -59,6 +59,8 @@ Settings/
 | `weekly_digest_time` | string (`HH:MM`, 24h) | Time of day the digest is sent, interpreted in `weekly_digest_timezone` | `08:15` |
 | `weekly_digest_timezone` | string (IANA tz) | Timezone `weekly_digest_time` is interpreted in | `UTC` |
 
+When `SLACK_ENABLED=false`, these Slack settings and `skip_weekend_holidays` are hidden in the UI and kept as stored.
+
 ### Organization Settings
 
 | Setting | Type | Description | Default |
@@ -88,6 +90,8 @@ them. To verify the live value the server computes:
 ```bash
 php bin/console debug:scheduler weekly_digest   # next run date from the current settings, computed in a fresh process
 ```
+
+The schedule still fires when `SLACK_ENABLED=false`, but the digest sends nothing. The hidden digest fields are still validated, so an invalid hand-edited digest time or timezone in the settings YAML blocks saving App Settings.
 
 ## Backward Compatibility & Migration Defaults
 

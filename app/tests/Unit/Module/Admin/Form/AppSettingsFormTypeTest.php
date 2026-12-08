@@ -4,13 +4,16 @@ declare(strict_types=1);
 
 use App\Module\Admin\Form\AppSettingsFormType;
 use App\Shared\DTO\Settings\AppSettingsDTO;
+use App\Shared\Enum\WeeklyDigestDayEnum;
 use Symfony\Component\Form\Extension\Core\Type\CheckboxType;
-use Symfony\Component\Form\Extension\Core\Type\IntegerType;
 use Symfony\Component\Form\Extension\Core\Type\EnumType;
+use Symfony\Component\Form\Extension\Core\Type\IntegerType;
 use Symfony\Component\Form\Extension\Core\Type\TimeType;
 use Symfony\Component\Form\Extension\Core\Type\TimezoneType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\FormBuilderInterface;
+use Symfony\Component\Form\Forms;
+use Symfony\Component\OptionsResolver\Exception\InvalidOptionsException;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 
 it('configures data_class as AppSettingsDTO with admin translation domain', function (): void {
@@ -102,4 +105,73 @@ it('integer fields are required', function (): void {
         ->and($fields['weeklyDigestDay']['required'])->toBeTrue()
         ->and($fields['weeklyDigestTime']['required'])->toBeTrue()
         ->and($fields['weeklyDigestTimezone']['required'])->toBeTrue();
+});
+
+it('enables Slack fields by default', function (): void {
+    $resolver = new OptionsResolver();
+    (new AppSettingsFormType())->configureOptions($resolver);
+
+    expect($resolver->resolve()['slack_enabled'])->toBeTrue();
+});
+
+it('rejects a non-bool slack_enabled option', function (): void {
+    $resolver = new OptionsResolver();
+    (new AppSettingsFormType())->configureOptions($resolver);
+
+    expect(fn () => $resolver->resolve(['slack_enabled' => 'no']))
+        ->toThrow(InvalidOptionsException::class);
+});
+
+it('removes the Slack fields when Slack is disabled', function (): void {
+    $removed = [];
+    $builder = mock(FormBuilderInterface::class);
+    $builder->allows('add')->andReturnSelf();
+    $builder->allows('remove')->andReturnUsing(function (string $field) use (&$removed, $builder): FormBuilderInterface {
+        $removed[] = $field;
+
+        return $builder;
+    });
+
+    $resolver = new OptionsResolver();
+    (new AppSettingsFormType())->configureOptions($resolver);
+    (new AppSettingsFormType())->buildForm($builder, $resolver->resolve(['slack_enabled' => false]));
+
+    expect($removed)->toBe(AppSettingsFormType::SLACK_FIELDS);
+});
+
+it('keeps stored Slack settings when a Slack-disabled form is submitted', function (): void {
+    $settings = new AppSettingsDTO(
+        autoApprove: false,
+        autoApproveDelay: 2,
+        defaultAnnualAllowance: 20,
+        minNoticeDays: 1,
+        maxConsecutiveDays: 5,
+        skipWeekendHolidays: true,
+        slackStatusSyncEnabled: true,
+        organizationName: 'Acme',
+        weeklyDigestTime: '10:30',
+        weeklyDigestTimezone: 'Europe/Warsaw',
+        weeklyDigestDay: WeeklyDigestDayEnum::Wednesday,
+    );
+    $form = Forms::createFormFactory()->create(
+        AppSettingsFormType::class,
+        $settings,
+        ['slack_enabled' => false],
+    );
+
+    $form->submit([
+        'autoApprove' => false,
+        'autoApproveDelay' => 3,
+        'defaultAnnualAllowance' => 21,
+        'minNoticeDays' => 2,
+        'maxConsecutiveDays' => 6,
+        'organizationName' => 'Updated Acme',
+    ]);
+
+    expect($form->has('slackStatusSyncEnabled'))->toBeFalse()
+        ->and($settings->skipWeekendHolidays)->toBeTrue()
+        ->and($settings->slackStatusSyncEnabled)->toBeTrue()
+        ->and($settings->weeklyDigestDay)->toBe(WeeklyDigestDayEnum::Wednesday)
+        ->and($settings->weeklyDigestTime)->toBe('10:30')
+        ->and($settings->weeklyDigestTimezone)->toBe('Europe/Warsaw');
 });

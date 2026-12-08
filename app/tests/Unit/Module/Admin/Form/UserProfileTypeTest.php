@@ -17,6 +17,7 @@ use Symfony\Component\Form\Extension\Core\Type\FileType;
 use Symfony\Component\Form\Extension\Core\Type\HiddenType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\FormBuilderInterface;
+use Symfony\Component\OptionsResolver\Exception\InvalidOptionsException;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 
 it('configures data_class as UserProfileDTO with admin translation domain', function (): void {
@@ -226,4 +227,58 @@ it('holidayCalendar lists only active calendars when the user has none', functio
 
     expect($queryBuilder->getDQL())->toContain('WHERE c.isActive = :active OR c.id = :currentCalendarId')
         ->and($queryBuilder->getParameter('currentCalendarId')->getValue())->toBeNull();
+});
+
+it('enables Slack help texts by default', function (): void {
+    $fields = [];
+
+    $builder = mock(FormBuilderInterface::class);
+    $builder->allows('add')->andReturnUsing(
+        function (string $child, string $type, array $options = []) use (&$fields, $builder) {
+            $fields[$child] = $options;
+
+            return $builder;
+        }
+    );
+
+    $formType = new UserProfileType();
+    $resolver = new OptionsResolver();
+    $formType->configureOptions($resolver);
+    $resolved = $resolver->resolve();
+    $formType->buildForm($builder, $resolved);
+
+    expect($resolved['slack_enabled'])->toBeTrue()
+        ->and($fields['birthDate']['help'])->toBe('crud.user_profile.field.birth_date_help')
+        ->and($fields['hasCelebrateWorkAnniversary']['help'])
+        ->toBe('crud.user_profile.field.has_celebrate_work_anniversary_help');
+});
+
+it('uses help texts without Slack when Slack is disabled', function (): void {
+    $fields = [];
+
+    $builder = mock(FormBuilderInterface::class);
+    $builder->allows('add')->andReturnUsing(
+        function (string $child, string $type, array $options = []) use (&$fields, $builder) {
+            $fields[$child] = $options;
+
+            return $builder;
+        }
+    );
+
+    $formType = new UserProfileType();
+    $resolver = new OptionsResolver();
+    $formType->configureOptions($resolver);
+    $formType->buildForm($builder, $resolver->resolve(['slack_enabled' => false]));
+
+    expect($fields['birthDate']['help'])->toBe('crud.user_profile.field.birth_date_help_without_slack')
+        ->and($fields['hasCelebrateWorkAnniversary']['help'])
+        ->toBe('crud.user_profile.field.has_celebrate_work_anniversary_help_without_slack');
+});
+
+it('rejects a non-bool slack_enabled option', function (): void {
+    $resolver = new OptionsResolver();
+    (new UserProfileType())->configureOptions($resolver);
+
+    expect(fn () => $resolver->resolve(['slack_enabled' => 'no']))
+        ->toThrow(InvalidOptionsException::class);
 });

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use App\Module\Admin\Controller\IntegrationSettingsController;
 use App\Module\Admin\DTO\IntegrationStatusDTO;
-use App\Shared\DTO\Slack\SlackAdminTokenDTO;
 use App\Shared\Facade\SlackFacadeInterface;
 use Psr\Container\ContainerInterface;
 use Twig\Environment;
@@ -27,7 +26,7 @@ beforeEach(function (): void {
     $this->container = $container;
 
     $this->slackFacade = mock(SlackFacadeInterface::class);
-    $this->slackFacade->allows('getAdminToken')->andReturnNull();
+    $this->slackFacade->allows('hasAdminToken')->andReturnFalse();
 });
 
 it('passes active status for slack notifications when all env vars are set', function (): void {
@@ -41,6 +40,7 @@ it('passes active status for slack notifications when all env vars are set', fun
         slackClientSecret: '',
         slackTokenEncryptionKey: '',
         icalSecret: '',
+        slackEnabled: true,
     );
     $controller->setContainer($this->container);
 
@@ -65,6 +65,7 @@ it('passes incomplete status for slack notifications when some env vars are miss
         slackClientSecret: '',
         slackTokenEncryptionKey: '',
         icalSecret: '',
+        slackEnabled: true,
     );
     $controller->setContainer($this->container);
 
@@ -87,6 +88,7 @@ it('passes disabled status for slack notifications when no env vars are set', fu
         slackClientSecret: '',
         slackTokenEncryptionKey: '',
         icalSecret: '',
+        slackEnabled: true,
     );
     $controller->setContainer($this->container);
 
@@ -107,6 +109,7 @@ it('passes needs_auth status for slack status sync when env vars are set but no 
         slackClientSecret: 'client-secret',
         slackTokenEncryptionKey: 'enc-key',
         icalSecret: '',
+        slackEnabled: true,
     );
     $controller->setContainer($this->container);
 
@@ -120,7 +123,7 @@ it('passes needs_auth status for slack status sync when env vars are set but no 
 
 it('passes active status for slack status sync when env vars are set and token exists', function (): void {
     $facade = mock(SlackFacadeInterface::class);
-    $facade->allows('getAdminToken')->andReturn(new SlackAdminTokenDTO('id', 'token', 'U123', new DateTimeImmutable()));
+    $facade->allows('hasAdminToken')->andReturnTrue();
 
     $controller = new IntegrationSettingsController(
         slackFacade: $facade,
@@ -132,6 +135,7 @@ it('passes active status for slack status sync when env vars are set and token e
         slackClientSecret: 'client-secret',
         slackTokenEncryptionKey: 'enc-key',
         icalSecret: '',
+        slackEnabled: true,
     );
     $controller->setContainer($this->container);
 
@@ -152,6 +156,7 @@ it('passes incomplete status for slack status sync when some env vars are missin
         slackClientSecret: '',
         slackTokenEncryptionKey: 'enc-key',
         icalSecret: '',
+        slackEnabled: true,
     );
     $controller->setContainer($this->container);
 
@@ -174,6 +179,7 @@ it('passes correct ical status based on ICAL_SECRET', function (): void {
         slackClientSecret: '',
         slackTokenEncryptionKey: '',
         icalSecret: 'some-secret',
+        slackEnabled: true,
     );
     $controller->setContainer($this->container);
 
@@ -194,10 +200,59 @@ it('passes ical disabled when ICAL_SECRET is empty', function (): void {
         slackClientSecret: '',
         slackTokenEncryptionKey: '',
         icalSecret: '',
+        slackEnabled: true,
     );
     $controller->setContainer($this->container);
 
     ($controller)();
 
     expect($this->capturedParams['ical_enabled'])->toBeFalse();
+});
+
+it('does not read the admin token when Slack is disabled', function (): void {
+    $facade = mock(SlackFacadeInterface::class);
+    $facade->expects('hasAdminToken')->never();
+
+    $controller = new IntegrationSettingsController(
+        slackFacade: $facade,
+        slackDsn: '',
+        slackSigningSecret: '',
+        slackApproveChannelId: '',
+        slackHrDigestChannelId: '',
+        slackClientId: 'client-id',
+        slackClientSecret: 'client-secret',
+        slackTokenEncryptionKey: 'enc-key',
+        icalSecret: '',
+        slackEnabled: false,
+    );
+    $controller->setContainer($this->container);
+
+    ($controller)();
+
+    expect($this->capturedParams['slack_status_sync']->status)
+        ->toBe(IntegrationStatusDTO::STATUS_DISABLED);
+});
+
+it('does not read the admin token when the status sync env vars are incomplete', function (): void {
+    $facade = mock(SlackFacadeInterface::class);
+    $facade->expects('hasAdminToken')->never();
+
+    $controller = new IntegrationSettingsController(
+        slackFacade: $facade,
+        slackDsn: '',
+        slackSigningSecret: '',
+        slackApproveChannelId: '',
+        slackHrDigestChannelId: '',
+        slackClientId: 'client-id',
+        slackClientSecret: '',
+        slackTokenEncryptionKey: 'enc-key',
+        icalSecret: '',
+        slackEnabled: true,
+    );
+    $controller->setContainer($this->container);
+
+    ($controller)();
+
+    expect($this->capturedParams['slack_status_sync']->status)
+        ->toBe(IntegrationStatusDTO::STATUS_INCOMPLETE);
 });

@@ -21,8 +21,13 @@ class TestableAppSettingsController extends AppSettingsController
 
     public FormInterface $form;
 
+    /** @var array<string, mixed> */
+    public array $options = [];
+
     protected function createForm(string $type, mixed $data = null, array $options = []): FormInterface
     {
+        $this->options = $options;
+
         return $this->form;
     }
 
@@ -77,6 +82,7 @@ it('reports an atomic settings write failure instead of flashing success', funct
 
     $controller = new TestableAppSettingsController(
         settingFilename: '/tmp/app_setting.yaml',
+        slackEnabled: true,
         appSettingsFacade: $facade,
         logger: $logger,
         translator: $translator,
@@ -87,4 +93,36 @@ it('reports an atomic settings write failure instead of flashing success', funct
 
     expect($response->getStatusCode())->toBe(200)
         ->and($controller->flashes)->toBe(['error' => 'Could not save settings.']);
+});
+
+it('passes the Slack switch to the settings form', function (): void {
+    $facade = mock(AppSettingsFacadeInterface::class);
+    $facade->expects('getAllSettings')->andReturn(new AppSettingsDTO(
+        autoApprove: false,
+        autoApproveDelay: 0,
+        defaultAnnualAllowance: 20,
+        minNoticeDays: 0,
+        maxConsecutiveDays: 0,
+        skipWeekendHolidays: true,
+        slackStatusSyncEnabled: true,
+        organizationName: 'Acme',
+    ));
+
+    $form = mock(FormInterface::class);
+    $form->allows('handleRequest');
+    $form->allows('isSubmitted')->andReturnFalse();
+    $form->allows('createView')->andReturn(new FormView());
+
+    $controller = new TestableAppSettingsController(
+        settingFilename: '/tmp/app_setting.yaml',
+        slackEnabled: false,
+        appSettingsFacade: $facade,
+        logger: mock(LoggerInterface::class),
+        translator: mock(TranslatorInterface::class),
+    );
+    $controller->form = $form;
+
+    $controller(new Request());
+
+    expect($controller->options)->toBe(['slack_enabled' => false]);
 });

@@ -140,8 +140,11 @@ SLACK_SIGNING_SECRET=""
 SLACK_AR_APPROVE_CHANNEL_ID=""
 # Channel for the weekly digest
 SLACK_AR_HR_DIGEST_CHANNEL_ID=""
+SLACK_ENABLED=true
 ###< symfony/notifier ###
 ```
+
+Set `SLACK_ENABLED=false` to run without Slack. The app hides its Slack settings and sends nothing to Slack.
 
 The app posts to two channels. `SLACK_AR_APPROVE_CHANNEL_ID` gets every new leave request, with
 buttons managers use to approve or reject it without leaving Slack.

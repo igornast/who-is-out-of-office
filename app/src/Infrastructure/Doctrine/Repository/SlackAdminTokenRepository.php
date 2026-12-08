@@ -24,6 +24,14 @@ class SlackAdminTokenRepository extends ServiceEntityRepository implements Slack
         parent::__construct($registry, SlackAdminToken::class);
     }
 
+    public function hasToken(): bool
+    {
+        return 0 < (int) $this->createQueryBuilder('t')
+            ->select('COUNT(t.id)')
+            ->getQuery()
+            ->getSingleScalarResult();
+    }
+
     public function findCurrent(): ?SlackAdminTokenDTO
     {
         $entity = $this->createQueryBuilder('t')

@@ -72,8 +72,14 @@ Use at least 32 characters for `ICAL_SECRET`. `openssl rand -hex 16` gives exact
 app logs a warning in production when the secret is shorter. On an existing install, changing
 `ICAL_SECRET` breaks every calendar subscription URL your users have already added.
 
-The Slack variables are optional. The [Slack section of the README](../README.md#slack-integration)
-lists them.
+The Slack variables are optional. `SLACK_ENABLED` defaults to `true`. Leaving it missing or empty
+keeps Slack on, and so do `true`, `yes`, `on` and any non-zero number. Anything else turns it off,
+a typo included. `SLACK_DSN` may be missing, empty or whitespace-only; the notifier then falls back
+to `null://null` (`slack.disabled_dsn` in `app/config/packages/notifier.yaml`), and the integrations
+page lists `SLACK_DSN` as missing when any of the other Slack variables is set. A default in
+`app/.env` wouldn't help: `docker-compose.prod.yml` loads `app/.env.local` with `env_file`, so an
+empty `SLACK_DSN=` there is a real environment variable, and real variables win over `app/.env`.
+The [Slack section of the README](../README.md#slack-integration) lists the variables.
 
 ## 2. Put a TLS proxy in front
 

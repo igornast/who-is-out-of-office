@@ -13,10 +13,9 @@ use App\Infrastructure\Slack\UseCase\Command\SyncSlackStatusesCommandHandler;
 use App\Infrastructure\Slack\UseCase\Command\UpdateAutoApprovedSlackNotificationCommandHandler;
 use App\Infrastructure\Slack\UseCase\Command\UpdateLeaveRequestWithInteractiveNotificationCommandHandler;
 use App\Infrastructure\Slack\UseCase\Command\WeeklyDigestNotificationCommandHandler;
-use App\Infrastructure\Slack\UseCase\Query\GetSlackAdminTokenQueryHandler;
+use App\Infrastructure\Slack\UseCase\Query\HasSlackAdminTokenQueryHandler;
 use App\Shared\Enum\LeaveRequestStatusEnum;
 use App\Tests\_fixtures\Shared\DTO\LeaveRequest\LeaveRequestDTOFixture;
-use App\Tests\_fixtures\Shared\DTO\Slack\SlackAdminTokenDTOFixture;
 
 beforeEach(function (): void {
     $this->notifyNewLeaveRequestHandler = mock(NotifyNewLeaveRequestCommandHandler::class);
@@ -28,9 +27,10 @@ beforeEach(function (): void {
     $this->syncSlackStatusesHandler = mock(SyncSlackStatusesCommandHandler::class);
     $this->storeSlackAdminTokenHandler = mock(StoreSlackAdminTokenCommandHandler::class);
     $this->revokeSlackAdminTokenHandler = mock(RevokeSlackAdminTokenCommandHandler::class);
-    $this->getSlackAdminTokenHandler = mock(GetSlackAdminTokenQueryHandler::class);
+    $this->hasSlackAdminTokenHandler = mock(HasSlackAdminTokenQueryHandler::class);
 
     $this->facade = new SlackFacade(
+        slackEnabled: true,
         notifyNewLeaveRequestHandler: $this->notifyNewLeaveRequestHandler,
         updateLeaveRequestWithNotificationHandler: $this->updateLeaveRequestWithNotificationHandler,
         sendConfirmationToChannelHandler: $this->sendConfirmationToChannelHandler,
@@ -40,7 +40,21 @@ beforeEach(function (): void {
         syncSlackStatusesHandler: $this->syncSlackStatusesHandler,
         storeSlackAdminTokenHandler: $this->storeSlackAdminTokenHandler,
         revokeSlackAdminTokenHandler: $this->revokeSlackAdminTokenHandler,
-        getSlackAdminTokenHandler: $this->getSlackAdminTokenHandler,
+        hasSlackAdminTokenHandler: $this->hasSlackAdminTokenHandler,
+    );
+
+    $this->disabledFacade = new SlackFacade(
+        slackEnabled: false,
+        notifyNewLeaveRequestHandler: $this->notifyNewLeaveRequestHandler,
+        updateLeaveRequestWithNotificationHandler: $this->updateLeaveRequestWithNotificationHandler,
+        sendConfirmationToChannelHandler: $this->sendConfirmationToChannelHandler,
+        notifyUserLeaveRequestStatusChanged: $this->notifyUserLeaveRequestStatusChanged,
+        weeklyNotificationHandler: $this->weeklyNotificationHandler,
+        updateAutoApprovedSlackNotificationHandler: $this->updateAutoApprovedSlackNotificationHandler,
+        syncSlackStatusesHandler: $this->syncSlackStatusesHandler,
+        storeSlackAdminTokenHandler: $this->storeSlackAdminTokenHandler,
+        revokeSlackAdminTokenHandler: $this->revokeSlackAdminTokenHandler,
+        hasSlackAdminTokenHandler: $this->hasSlackAdminTokenHandler,
     );
 });
 
@@ -186,9 +200,51 @@ it('delegates revokeAdminToken to the handler', function () {
     $this->facade->revokeAdminToken();
 });
 
-it('delegates getAdminToken to the query handler', function () {
-    $dto = SlackAdminTokenDTOFixture::create();
-    $this->getSlackAdminTokenHandler->expects('handle')->once()->andReturn($dto);
+it('delegates hasAdminToken to the query handler', function () {
+    $this->hasSlackAdminTokenHandler->expects('handle')->once()->andReturnTrue();
 
-    expect($this->facade->getAdminToken())->toBe($dto);
+    expect($this->facade->hasAdminToken())->toBeTrue();
+});
+
+it('sends nothing when Slack is disabled', function (string $method, array $args): void {
+    $handler = match ($method) {
+        'notifyOnNewLeaveRequest' => $this->notifyNewLeaveRequestHandler,
+        'notifyUserOnLeaveRequestChange' => $this->notifyUserLeaveRequestStatusChanged,
+        'updateLeaveRequestNotificationAsAutoApproved' => $this->updateAutoApprovedSlackNotificationHandler,
+        'sendWeeklyDigestNotification' => $this->weeklyNotificationHandler,
+        'syncStatuses' => $this->syncSlackStatusesHandler,
+    };
+
+    $handler->expects('handle')->never();
+
+    $this->disabledFacade->{$method}(...$args);
+})->with([
+    ['notifyOnNewLeaveRequest', [LeaveRequestDTOFixture::create()]],
+    ['notifyUserOnLeaveRequestChange', [LeaveRequestDTOFixture::create()]],
+    ['updateLeaveRequestNotificationAsAutoApproved', [LeaveRequestDTOFixture::create()]],
+    ['sendWeeklyDigestNotification', []],
+    ['syncStatuses', []],
+]);
+
+it('ignores an interactive notification when Slack is disabled', function (): void {
+    $interactiveDTO = new InteractiveNotificationDTO(
+        status: LeaveRequestStatusEnum::Approved,
+        type: 'leave-request',
+        identifier: 'lr-1',
+        channel: 'C123',
+        responseUrl: 'https://hooks.slack.com/test',
+        memberId: 'U123',
+    );
+
+    $this->updateLeaveRequestWithNotificationHandler->expects('handle')->never();
+    $this->sendConfirmationToChannelHandler->expects('handle')->never();
+    $this->notifyUserLeaveRequestStatusChanged->expects('handle')->never();
+
+    expect($this->disabledFacade->handleInteractiveNotification($interactiveDTO))->toBeNull();
+});
+
+it('still revokes the admin token when Slack is disabled', function (): void {
+    $this->revokeSlackAdminTokenHandler->expects('handle')->once();
+
+    $this->disabledFacade->revokeAdminToken();
 });

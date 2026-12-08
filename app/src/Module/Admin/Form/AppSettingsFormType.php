@@ -18,6 +18,14 @@ use Symfony\Component\OptionsResolver\OptionsResolver;
 
 class AppSettingsFormType extends AbstractType
 {
+    public const array SLACK_FIELDS = [
+        'skipWeekendHolidays',
+        'slackStatusSyncEnabled',
+        'weeklyDigestDay',
+        'weeklyDigestTime',
+        'weeklyDigestTimezone',
+    ];
+
     public function buildForm(FormBuilderInterface $builder, array $options): void
     {
         $builder
@@ -81,13 +89,21 @@ class AppSettingsFormType extends AbstractType
                 'help' => 'crud.app_settings.field.weekly_digest_timezone_help',
                 'required' => true,
             ]);
+
+        if (false === $options['slack_enabled']) {
+            foreach (self::SLACK_FIELDS as $field) {
+                $builder->remove($field);
+            }
+        }
     }
 
     public function configureOptions(OptionsResolver $resolver): void
     {
         $resolver->setDefaults([
             'data_class' => AppSettingsDTO::class,
+            'slack_enabled' => true,
             'translation_domain' => 'admin',
         ]);
+        $resolver->setAllowedTypes('slack_enabled', 'bool');
     }
 }

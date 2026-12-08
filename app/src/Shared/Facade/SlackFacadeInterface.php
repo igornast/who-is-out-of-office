@@ -6,7 +6,6 @@ namespace App\Shared\Facade;
 
 use App\Infrastructure\Slack\DTO\Slack\InteractiveNotificationDTO;
 use App\Shared\DTO\LeaveRequest\LeaveRequestDTO;
-use App\Shared\DTO\Slack\SlackAdminTokenDTO;
 
 interface SlackFacadeInterface
 {
@@ -26,5 +25,5 @@ interface SlackFacadeInterface
 
     public function revokeAdminToken(): void;
 
-    public function getAdminToken(): ?SlackAdminTokenDTO;
+    public function hasAdminToken(): bool;
 }

@@ -29,6 +29,8 @@ class UserProfileSettingsController extends AbstractController
     public function __construct(
         #[Autowire('%profile_images_base_path%')]
         private readonly string $profileImagesBasePath,
+        #[Autowire(param: 'slack.enabled')]
+        private readonly bool $slackEnabled,
         private readonly EntityManagerInterface $em,
         private readonly UserFacadeInterface $userFacade,
         private readonly HolidayFacadeInterface $holidayFacade,
@@ -45,6 +47,7 @@ class UserProfileSettingsController extends AbstractController
         $dto = UserProfileDTO::fromUser($user);
         $form = $this->createForm(UserProfileType::class, $dto, [
             'current_holiday_calendar' => $user->holidayCalendar,
+            'slack_enabled' => $this->slackEnabled,
         ]);
 
         $form->handleRequest($request);
