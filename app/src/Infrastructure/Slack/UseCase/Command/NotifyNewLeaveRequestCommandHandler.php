@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Infrastructure\Slack\UseCase\Command;
 
+use App\Infrastructure\Slack\Exception\SlackNotificationPersistenceException;
 use App\Infrastructure\Slack\Repository\LeaveRequestSlackNotificationRepositoryInterface;
 use App\Shared\DTO\LeaveRequest\LeaveRequestDTO;
 use App\Shared\Enum\LeaveRequestStatusEnum;
@@ -109,11 +110,15 @@ class NotifyNewLeaveRequestCommandHandler
         $sentMessage = $this->chatter->send(new ChatMessage('Absence Approval Request')->options($options));
 
         if (null !== $sentMessage && null !== $sentMessage->getMessageId()) {
-            $this->slackNotificationRepository->save(
-                $leaveRequestDTO->id->toString(),
-                $this->requestsApproveChannelId,
-                $sentMessage->getMessageId(),
-            );
+            try {
+                $this->slackNotificationRepository->save(
+                    $leaveRequestDTO->id->toString(),
+                    $this->requestsApproveChannelId,
+                    $sentMessage->getMessageId(),
+                );
+            } catch (\Throwable $exception) {
+                throw new SlackNotificationPersistenceException($exception);
+            }
         }
     }
 }

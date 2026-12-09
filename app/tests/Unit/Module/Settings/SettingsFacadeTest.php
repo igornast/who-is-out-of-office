@@ -184,6 +184,43 @@ it('throws exception when slack status sync is not bool', function () {
     $this->facade->isSlackStatusSyncEnabled();
 })->throws(InvalidAppSettingTypeException::class);
 
+it('returns true when MCP access is enabled', function (): void {
+    $this->appSettingValueHandler
+        ->expects('handle')
+        ->with(AppSettingsEnum::MCP_ENABLED)
+        ->andReturn(true);
+
+    expect($this->facade->isMcpEnabled())->toBeTrue();
+});
+
+it('returns false when MCP access is disabled', function (): void {
+    $this->appSettingValueHandler
+        ->expects('handle')
+        ->with(AppSettingsEnum::MCP_ENABLED)
+        ->andReturn(false);
+
+    expect($this->facade->isMcpEnabled())->toBeFalse();
+});
+
+it('returns false when MCP access is missing', function (): void {
+    $this->appSettingValueHandler
+        ->expects('handle')
+        ->with(AppSettingsEnum::MCP_ENABLED)
+        ->andReturn(null);
+
+    expect($this->facade->isMcpEnabled())->toBeFalse();
+});
+
+it('throws when MCP access is not bool', function (): void {
+    $this->appSettingValueHandler
+        ->expects('handle')
+        ->with(AppSettingsEnum::MCP_ENABLED)
+        ->andReturn('yes');
+
+    expect(fn () => $this->facade->isMcpEnabled())
+        ->toThrow(InvalidAppSettingTypeException::class);
+});
+
 it('delegates getAllSettings to handler', function () {
     $settingsDTO = AppSettingsDTOFixture::create();
 

@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <title>{{ ('oauth.error.' ~ error_code ~ '.title')|trans(domain: 'oauth') }}</title>
+    <link rel="stylesheet" href="{{ asset('styles/_tokens-light.css') }}">
+    <link rel="stylesheet" href="{{ asset('styles/_tokens-dark.css') }}">
+    <link rel="stylesheet" href="{{ asset('styles/_typography.css') }}">
+    <link rel="stylesheet" href="{{ asset('styles/_palette-sage.css') }}">
+    <link rel="stylesheet" href="{{ asset('styles/_palette-sunset.css') }}">
+    <link rel="stylesheet" href="{{ asset('styles/_palette-lavender.css') }}">
+    <style>
+        *, *::before, *::after { box-sizing: border-box; }
+        body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 1.25rem; background: var(--app-bg); color: var(--text-primary); font-family: var(--font-body); }
+        .oauth-shell { width: 100%; max-width: 32rem; }
+        .oauth-brand { margin-bottom: 2rem; text-align: center; font-family: var(--font-display); font-size: var(--text-2xl); font-weight: var(--weight-semibold); }
+        .oauth-card { padding: 2rem; border: 1px solid var(--border-light); border-radius: var(--radius-xl); background: var(--app-surface); box-shadow: var(--shadow-md); text-align: center; }
+        h1 { margin: 0 0 1rem; font-family: var(--font-display); font-size: var(--text-xl); }
+        p { margin: 0; color: var(--text-secondary); font-size: var(--text-sm); line-height: 1.6; }
+    </style>
+    <script>
+        (function() {
+            var saved = localStorage.getItem('whosooo-theme');
+            var isDark = saved === 'dark' || (!saved && window.matchMedia('(prefers-color-scheme: dark)').matches);
+            if (isDark) document.documentElement.classList.add('dark', 'ea-dark-scheme');
+            var palette = localStorage.getItem('whosooo-palette') || 'teal';
+            if (['teal','sage','sunset','lavender'].indexOf(palette) === -1) palette = 'teal';
+            if (palette !== 'teal') document.documentElement.dataset.palette = palette;
+        })();
+    </script>
+</head>
+<body>
+<main class="oauth-shell">
+    <div class="oauth-brand">{{ 'brand'|trans(domain: 'oauth') }}</div>
+    <section class="oauth-card">
+        <h1>{{ ('oauth.error.' ~ error_code ~ '.title')|trans(domain: 'oauth') }}</h1>
+        <p>{{ ('oauth.error.' ~ error_code ~ '.text')|trans(domain: 'oauth') }}</p>
+    </section>
+</main>
+{{ importmap('app') }}
+</body>
+</html>

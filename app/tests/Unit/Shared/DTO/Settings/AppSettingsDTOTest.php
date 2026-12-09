@@ -6,6 +6,7 @@ use App\Shared\DTO\Settings\AppSettingsDTO;
 use App\Shared\Enum\WeeklyDigestDayEnum;
 use App\Tests\_fixtures\Shared\DTO\Settings\AppSettingsDTOFixture;
 use Symfony\Component\Validator\Validation;
+use Symfony\Component\Yaml\Yaml;
 
 it('creates from array with all keys present', function (): void {
     $data = [
@@ -68,6 +69,7 @@ it('round-trips through toArray and fromArray', function (): void {
         minNoticeDays: 5,
         maxConsecutiveDays: 15,
         skipWeekendHolidays: true,
+        mcpEnabled: true,
         slackStatusSyncEnabled: true,
         organizationName: 'Acme Inc.',
     );
@@ -80,6 +82,8 @@ it('round-trips through toArray and fromArray', function (): void {
         ->and($restored->minNoticeDays)->toBe($dto->minNoticeDays)
         ->and($restored->maxConsecutiveDays)->toBe($dto->maxConsecutiveDays)
         ->and($restored->skipWeekendHolidays)->toBe($dto->skipWeekendHolidays)
+        ->and($dto->toArray()['mcp']['enabled'])->toBeTrue()
+        ->and($restored->mcpEnabled)->toBe($dto->mcpEnabled)
         ->and($restored->slackStatusSyncEnabled)->toBe($dto->slackStatusSyncEnabled)
         ->and($restored->organizationName)->toBe($dto->organizationName);
 });
@@ -128,6 +132,18 @@ it('defaults weekly digest fields when keys are absent', function (): void {
     expect($dto->weeklyDigestDay)->toBe(WeeklyDigestDayEnum::Monday)
         ->and($dto->weeklyDigestTime)->toBe('08:15')
         ->and($dto->weeklyDigestTimezone)->toBe('UTC');
+});
+
+it('defaults MCP access to disabled when the key is absent', function (): void {
+    $dto = AppSettingsDTO::fromArray([]);
+
+    expect($dto->mcpEnabled)->toBeFalse();
+});
+
+it('ships with MCP access disabled', function (): void {
+    $settings = Yaml::parseFile(dirname(__DIR__, 5).'/src/Module/Settings/Config/app_setting.yaml');
+
+    expect($settings['mcp']['enabled'])->toBeFalse();
 });
 
 it('rejects an invalid digest time and timezone', function (): void {

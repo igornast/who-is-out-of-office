@@ -6,6 +6,8 @@ leave_request:
     max_consecutive_days: 0
 notification:
     skip_weekend_holidays: false
+mcp:
+    enabled: false
 slack:
     status_sync_enabled: false
     weekly_digest_day: MON

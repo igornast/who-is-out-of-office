@@ -50,6 +50,12 @@ Settings/
 |---------|------|-------------|---------|
 | `skip_weekend_holidays` | boolean | Skip public holidays that fall on weekends in notifications | `false` |
 
+### MCP Settings
+
+| Setting | Type | Description | Default |
+|---------|------|-------------|---------|
+| `enabled` | boolean | Enable MCP and OAuth access for connected applications | `false` |
+
 ### Slack Settings
 
 | Setting | Type | Description | Default |

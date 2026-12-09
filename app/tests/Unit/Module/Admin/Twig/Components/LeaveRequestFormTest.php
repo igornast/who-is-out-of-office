@@ -6,10 +6,14 @@ use App\Infrastructure\Doctrine\Entity\HolidayCalendar;
 use App\Infrastructure\Doctrine\Entity\User;
 use App\Module\Admin\Twig\Components\LeaveRequestForm;
 use App\Shared\DTO\Holiday\PublicHolidayDTO;
-use App\Shared\Facade\AppSettingsFacadeInterface;
+use App\Shared\DTO\LeaveRequest\LeaveRequestSubmissionCheckDTO;
+use App\Shared\Enum\BalanceLedgerSourceEnum;
+use App\Shared\Enum\LeaveRequestSubmissionViolationEnum;
 use App\Shared\Facade\HolidayFacadeInterface;
 use App\Shared\Facade\LeaveRequestFacadeInterface;
+use App\Shared\Handler\LeaveRequest\Command\SubmitLeaveRequestCommand;
 use App\Tests\_fixtures\Shared\DTO\LeaveRequest\LeaveRequestTypeDTOFixture;
+use App\Tests\_fixtures\Shared\DTO\LeaveRequest\LeaveRequestSubmissionCheckDTOFixture;
 use Psr\Container\ContainerInterface;
 use Ramsey\Uuid\Uuid;
 use Symfony\Component\Form\FormFactoryInterface;
@@ -35,9 +39,13 @@ beforeEach(function (): void {
     $this->leaveRequestFacade->shouldReceive('getLeaveRequestsForUser')->andReturn([])->byDefault();
     $this->holidayFacade = mock(HolidayFacadeInterface::class);
     $this->holidayFacade->shouldReceive('getHolidayDaysForCountryBetweenDates')->andReturn([])->byDefault();
-    $this->appSettingsFacade = mock(AppSettingsFacadeInterface::class);
+    $this->translationCalls = [];
     $this->translator = mock(TranslatorInterface::class);
-    $this->translator->allows('trans')->andReturnUsing(fn (string $id) => $id);
+    $this->translator->allows('trans')->andReturnUsing(function (string $id, array $parameters = [], string $domain = 'messages'): string {
+        $this->translationCalls[] = [$id, $parameters, $domain];
+
+        return $id;
+    });
 
     $this->balanceLeaveType = LeaveRequestTypeDTOFixture::create([
         'isAffectingBalance' => true,
@@ -73,11 +81,12 @@ beforeEach(function (): void {
 });
 
 it('shows warning and disables submit when start date violates minNoticeDays', function (): void {
-    $this->appSettingsFacade->allows('minNoticeDays')->andReturn(5);
-    $this->appSettingsFacade->allows('maxConsecutiveDays')->andReturn(0);
-    $this->leaveRequestFacade->allows('getLeaveTypeById')
-        ->with($this->balanceLeaveType->id->toString())
-        ->andReturn($this->balanceLeaveType);
+    $this->leaveRequestFacade->expects('checkSubmission')->once()->andReturn(
+        LeaveRequestSubmissionCheckDTOFixture::create([
+            'violation' => LeaveRequestSubmissionViolationEnum::MinNotice,
+            'limit' => 5,
+        ]),
+    );
 
     $startDate = new DateTimeImmutable('+1 day');
     $this->component->formValues = [
@@ -85,18 +94,21 @@ it('shows warning and disables submit when start date violates minNoticeDays', f
         'dateRange' => sprintf('%s to %s', $startDate->format('Y-m-d'), $startDate->modify('+2 days')->format('Y-m-d')),
     ];
 
-    $this->component->updated($this->user, $this->leaveRequestFacade, $this->appSettingsFacade);
+    $this->component->updated($this->user, $this->leaveRequestFacade);
 
     expect($this->component->isSubmitDisabled)->toBeTrue()
-        ->and($this->component->infoBox)->toContain('min_notice_box');
+        ->and($this->component->infoBox)->toContain('minNoticeBox')
+        ->and($this->component->infoBox)->toContain('min_notice_box')
+        ->and($this->translationCalls)->toContain(['leave_request.new.min_notice_box', ['%days%' => 5], 'admin']);
 });
 
 it('shows warning and disables submit when workdays exceed maxConsecutiveDays', function (): void {
-    $this->appSettingsFacade->allows('minNoticeDays')->andReturn(0);
-    $this->appSettingsFacade->allows('maxConsecutiveDays')->andReturn(5);
-    $this->leaveRequestFacade->allows('getLeaveTypeById')
-        ->with($this->balanceLeaveType->id->toString())
-        ->andReturn($this->balanceLeaveType);
+    $this->leaveRequestFacade->expects('checkSubmission')->once()->andReturn(
+        LeaveRequestSubmissionCheckDTOFixture::create([
+            'violation' => LeaveRequestSubmissionViolationEnum::MaxConsecutiveDays,
+            'limit' => 5,
+        ]),
+    );
 
     $startDate = new DateTimeImmutable('+10 days');
     $endDate = $startDate->modify('+14 days');
@@ -105,20 +117,18 @@ it('shows warning and disables submit when workdays exceed maxConsecutiveDays', 
         'dateRange' => sprintf('%s to %s', $startDate->format('Y-m-d'), $endDate->format('Y-m-d')),
     ];
 
-    $this->leaveRequestFacade->allows('calculateWorkDays')->andReturn(10);
-
-    $this->component->updated($this->user, $this->leaveRequestFacade, $this->appSettingsFacade);
+    $this->component->updated($this->user, $this->leaveRequestFacade);
 
     expect($this->component->isSubmitDisabled)->toBeTrue()
-        ->and($this->component->infoBox)->toContain('max_consecutive_box');
+        ->and($this->component->infoBox)->toContain('maxConsecutiveBox')
+        ->and($this->component->infoBox)->toContain('max_consecutive_box')
+        ->and($this->translationCalls)->toContain(['leave_request.new.max_consecutive_box', ['%days%' => 5], 'admin']);
 });
 
-it('allows submit when within minNoticeDays and maxConsecutiveDays limits', function (): void {
-    $this->appSettingsFacade->allows('minNoticeDays')->andReturn(2);
-    $this->appSettingsFacade->allows('maxConsecutiveDays')->andReturn(10);
-    $this->leaveRequestFacade->allows('getLeaveTypeById')
-        ->with($this->balanceLeaveType->id->toString())
-        ->andReturn($this->balanceLeaveType);
+it('renders the info box and enables submit for an allowed check', function (): void {
+    $this->leaveRequestFacade->expects('checkSubmission')->once()->andReturn(
+        new LeaveRequestSubmissionCheckDTO(3, 12, true),
+    );
 
     $startDate = new DateTimeImmutable('+5 days');
     $endDate = $startDate->modify('+3 days');
@@ -127,17 +137,18 @@ it('allows submit when within minNoticeDays and maxConsecutiveDays limits', func
         'dateRange' => sprintf('%s to %s', $startDate->format('Y-m-d'), $endDate->format('Y-m-d')),
     ];
 
-    $this->leaveRequestFacade->allows('calculateWorkDays')->andReturn(3);
+    $this->component->updated($this->user, $this->leaveRequestFacade);
 
-    $this->component->updated($this->user, $this->leaveRequestFacade, $this->appSettingsFacade);
-
-    expect($this->component->isSubmitDisabled)->toBeFalse();
+    expect($this->component->isSubmitDisabled)->toBeFalse()
+        ->and($this->component->infoBox)->toContain('id="infoBox"')
+        ->and($this->component->infoBox)->toContain('leave_request.new.info_box')
+        ->and($this->translationCalls)->toContain(['leave_request.new.info_box', ['%workdays%' => 3, '%remaining%' => 9], 'admin']);
 });
 
 it('disables submit and clears info box when dateRange is empty', function (): void {
     $this->component->formValues = ['leaveType' => $this->balanceLeaveType->id->toString(), 'dateRange' => ''];
 
-    $this->component->updated($this->user, $this->leaveRequestFacade, $this->appSettingsFacade);
+    $this->component->updated($this->user, $this->leaveRequestFacade);
 
     expect($this->component->isSubmitDisabled)->toBeTrue()
         ->and($this->component->infoBox)->toBe('');
@@ -150,7 +161,7 @@ it('disables submit when leaveType is null and dateRange is provided', function 
         'dateRange' => $startDate->format('Y-m-d'),
     ];
 
-    $this->component->updated($this->user, $this->leaveRequestFacade, $this->appSettingsFacade);
+    $this->component->updated($this->user, $this->leaveRequestFacade);
 
     expect($this->component->isSubmitDisabled)->toBeTrue()
         ->and($this->component->infoBox)->toBe('');
@@ -158,9 +169,9 @@ it('disables submit when leaveType is null and dateRange is provided', function 
 
 it('enables submit when leaveType ID does not resolve to a known type', function (): void {
     $this->component->leaveType = 'non-existent-uuid';
-    $this->leaveRequestFacade->allows('getLeaveTypeById')
-        ->with('non-existent-uuid')
-        ->andReturn(null);
+    $this->leaveRequestFacade->expects('checkSubmission')->once()->andReturn(
+        new LeaveRequestSubmissionCheckDTO(0, 20, false, LeaveRequestSubmissionViolationEnum::UnknownLeaveType),
+    );
 
     $startDate = new DateTimeImmutable('+5 days');
     $this->component->formValues = [
@@ -168,7 +179,7 @@ it('enables submit when leaveType ID does not resolve to a known type', function
         'dateRange' => sprintf('%s to %s', $startDate->format('Y-m-d'), $startDate->modify('+2 days')->format('Y-m-d')),
     ];
 
-    $this->component->updated($this->user, $this->leaveRequestFacade, $this->appSettingsFacade);
+    $this->component->updated($this->user, $this->leaveRequestFacade);
 
     expect($this->component->isSubmitDisabled)->toBeFalse()
         ->and($this->component->infoBox)->toBe('');
@@ -180,9 +191,9 @@ it('enables submit immediately when leave type does not affect balance', functio
         'name' => 'Remote Work',
     ]);
     $this->component->leaveType = $nonBalanceLeaveType->id->toString();
-    $this->leaveRequestFacade->allows('getLeaveTypeById')
-        ->with($nonBalanceLeaveType->id->toString())
-        ->andReturn($nonBalanceLeaveType);
+    $this->leaveRequestFacade->expects('checkSubmission')->once()->andReturn(
+        new LeaveRequestSubmissionCheckDTO(2, 20, false),
+    );
 
     $startDate = new DateTimeImmutable('+5 days');
     $this->component->formValues = [
@@ -190,18 +201,16 @@ it('enables submit immediately when leave type does not affect balance', functio
         'dateRange' => sprintf('%s to %s', $startDate->format('Y-m-d'), $startDate->modify('+2 days')->format('Y-m-d')),
     ];
 
-    $this->component->updated($this->user, $this->leaveRequestFacade, $this->appSettingsFacade);
+    $this->component->updated($this->user, $this->leaveRequestFacade);
 
     expect($this->component->isSubmitDisabled)->toBeFalse()
         ->and($this->component->infoBox)->toBe('');
 });
 
 it('shows no balance warning and disables submit when remaining balance is negative', function (): void {
-    $this->appSettingsFacade->allows('minNoticeDays')->andReturn(0);
-    $this->appSettingsFacade->allows('maxConsecutiveDays')->andReturn(0);
-    $this->leaveRequestFacade->allows('getLeaveTypeById')
-        ->with($this->balanceLeaveType->id->toString())
-        ->andReturn($this->balanceLeaveType);
+    $this->leaveRequestFacade->expects('checkSubmission')->once()->andReturn(
+        new LeaveRequestSubmissionCheckDTO(25, 12, true, LeaveRequestSubmissionViolationEnum::InsufficientBalance),
+    );
 
     $startDate = new DateTimeImmutable('+5 days');
     $endDate = $startDate->modify('+10 days');
@@ -210,20 +219,83 @@ it('shows no balance warning and disables submit when remaining balance is negat
         'dateRange' => sprintf('%s to %s', $startDate->format('Y-m-d'), $endDate->format('Y-m-d')),
     ];
 
-    $this->leaveRequestFacade->allows('calculateWorkDays')->andReturn(25);
-
-    $this->component->updated($this->user, $this->leaveRequestFacade, $this->appSettingsFacade);
+    $this->component->updated($this->user, $this->leaveRequestFacade);
 
     expect($this->component->isSubmitDisabled)->toBeTrue()
-        ->and($this->component->infoBox)->toContain('no_balance_box');
+        ->and($this->component->infoBox)->toContain('id="noBalanceBox"')
+        ->and($this->component->infoBox)->toContain('no_balance_box')
+        ->and($this->translationCalls)->toContain(['leave_request.new.no_balance_box', ['%remaining%' => 12], 'admin']);
+});
+
+it('renders the zero-workday info box with submit enabled for NoWorkdays', function (): void {
+    $this->leaveRequestFacade->expects('checkSubmission')->once()->andReturn(
+        new LeaveRequestSubmissionCheckDTO(0, 12, true, LeaveRequestSubmissionViolationEnum::NoWorkdays),
+    );
+
+    $startDate = new DateTimeImmutable('+5 days');
+    $this->component->formValues = [
+        'dateRange' => $startDate->format('Y-m-d'),
+    ];
+
+    $this->component->updated($this->user, $this->leaveRequestFacade);
+
+    expect($this->component->isSubmitDisabled)->toBeFalse()
+        ->and($this->component->infoBox)->toContain('id="infoBox"')
+        ->and($this->component->infoBox)->toContain('leave_request.new.info_box')
+        ->and($this->translationCalls)->toContain(['leave_request.new.info_box', ['%workdays%' => 0, '%remaining%' => 12], 'admin']);
+});
+
+it('disables submit without a box for date violations regardless of balance impact', function (LeaveRequestSubmissionViolationEnum $violation, bool $affectsBalance): void {
+    $this->leaveRequestFacade->expects('checkSubmission')->once()->andReturn(
+        new LeaveRequestSubmissionCheckDTO(0, 20, $affectsBalance, $violation),
+    );
+
+    $this->component->formValues = [
+        'dateRange' => '2024-01-01 to 2024-01-02',
+    ];
+
+    $this->component->updated($this->user, $this->leaveRequestFacade);
+
+    expect($this->component->isSubmitDisabled)->toBeTrue()
+        ->and($this->component->infoBox)->toBe('');
+})->with([
+    'invalid date range affecting balance' => [LeaveRequestSubmissionViolationEnum::InvalidDateRange, true],
+    'invalid date range not affecting balance' => [LeaveRequestSubmissionViolationEnum::InvalidDateRange, false],
+    'outside date window affecting balance' => [LeaveRequestSubmissionViolationEnum::OutsideDateWindow, true],
+    'outside date window not affecting balance' => [LeaveRequestSubmissionViolationEnum::OutsideDateWindow, false],
+]);
+
+it('passes the current user, leave type, range and app source to submission check', function (): void {
+    $startDate = new DateTimeImmutable('2026-12-10');
+    $endDate = new DateTimeImmutable('2026-12-12');
+    $submittedCommand = null;
+
+    $this->leaveRequestFacade->expects('checkSubmission')->once()->withArgs(
+        function (SubmitLeaveRequestCommand $command) use (&$submittedCommand): bool {
+            $submittedCommand = $command;
+
+            return true;
+        },
+    )->andReturn(new LeaveRequestSubmissionCheckDTO(2, 12, true));
+
+    $this->component->formValues = [
+        'dateRange' => '2026-12-10 to 2026-12-12',
+    ];
+
+    $this->component->updated($this->user, $this->leaveRequestFacade);
+
+    expect($submittedCommand)->toBeInstanceOf(SubmitLeaveRequestCommand::class)
+        ->and($submittedCommand->userId)->toBe($this->user->id->toString())
+        ->and($submittedCommand->leaveTypeId)->toBe($this->component->leaveType)
+        ->and($submittedCommand->startDate->format('Y-m-d'))->toBe($startDate->format('Y-m-d'))
+        ->and($submittedCommand->endDate->format('Y-m-d'))->toBe($endDate->format('Y-m-d'))
+        ->and($submittedCommand->source)->toBe(BalanceLedgerSourceEnum::App);
 });
 
 it('treats single date selection as same start and end date', function (): void {
-    $this->appSettingsFacade->allows('minNoticeDays')->andReturn(0);
-    $this->appSettingsFacade->allows('maxConsecutiveDays')->andReturn(0);
-    $this->leaveRequestFacade->allows('getLeaveTypeById')
-        ->with($this->balanceLeaveType->id->toString())
-        ->andReturn($this->balanceLeaveType);
+    $this->leaveRequestFacade->expects('checkSubmission')->once()->withArgs(
+        fn (SubmitLeaveRequestCommand $command): bool => $command->startDate == $command->endDate,
+    )->andReturn(new LeaveRequestSubmissionCheckDTO(1, 20, true));
 
     $startDate = new DateTimeImmutable('+5 days');
     $this->component->formValues = [
@@ -231,9 +303,7 @@ it('treats single date selection as same start and end date', function (): void 
         'dateRange' => $startDate->format('Y-m-d'),
     ];
 
-    $this->leaveRequestFacade->allows('calculateWorkDays')->andReturn(1);
-
-    $this->component->updated($this->user, $this->leaveRequestFacade, $this->appSettingsFacade);
+    $this->component->updated($this->user, $this->leaveRequestFacade);
 
     expect($this->component->isSubmitDisabled)->toBeFalse();
 });

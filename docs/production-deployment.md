@@ -68,6 +68,11 @@ at MailPit.
 `APP_BASE_URL` takes no trailing slash. Emails sent from the worker and from scheduled jobs
 run outside any HTTP request, so they build their links from this value.
 
+OAuth and MCP also use `APP_BASE_URL` for the issuer, discovery metadata, token `iss`, and the
+canonical MCP host. In production it must be the public `https://` URL. A missing, invalid, local,
+or non-HTTPS value makes OAuth and MCP return `503`; a request to `/mcp` with a different `Host`
+returns `403 Invalid Host header`.
+
 Use at least 32 characters for `ICAL_SECRET`. `openssl rand -hex 16` gives exactly 32, and the
 app logs a warning in production when the secret is shorter. On an existing install, changing
 `ICAL_SECRET` breaks every calendar subscription URL your users have already added.
@@ -93,6 +98,8 @@ Once the proxy is in place, set `TRUSTED_PROXIES` in `app/.env.local` to the add
 connects from. Without it, Symfony ignores the `X-Forwarded-*` headers and treats every request
 as plain `http`. Session cookies then lose the `Secure` flag, and absolute URLs built during a
 request start with `http://`.
+OAuth token and revocation limits are per IP, so this setting is also required for those limits to
+see client addresses instead of the proxy address.
 
 ```dotenv
 # One or more comma-separated IPs or CIDRs, covering only the proxy itself.
@@ -115,6 +122,9 @@ TRUSTED_HOSTS='^leave\.example\.com$'
 ```
 
 `TRUSTED_HOSTS` doesn't replace `APP_BASE_URL`; you need both.
+
+For OAuth and MCP, configure the proxy to pass the `Authorization` header, the public `Host`, and
+the `Origin` header unchanged. Clients connect to the MCP endpoint at `https://<host>/mcp`.
 
 ## 3. Start
 
@@ -257,7 +267,7 @@ schedule takes effect in the running worker, no restart needed.
 On first start, the containers copy the defaults from the image onto the empty volume. After
 that, the file on the volume wins and later images never overwrite it.
 
-`docker-compose.prod.yml` sets `APP_SETTINGS_FILE` for these containers, which overrides any
+`docker-compose.prod.yml` sets `APP_SETTINGS_FILE` for the `php` and `worker` containers, which overrides any
 value in `app/.env.local`. If you kept your own settings file somewhere else, copy it onto the
 volume once:
 
@@ -265,6 +275,87 @@ volume once:
 docker compose -f docker-compose.prod.yml cp my-settings.yaml php:/var/www/settings/app_setting.yaml
 docker compose -f docker-compose.prod.yml exec php chown www-data:www-data /var/www/settings/app_setting.yaml
 ```
+
+## Connecting MCP clients
+
+After the first administrator login, enable MCP access in App Settings. It is off by default;
+while it is off, the OAuth and MCP routes return `404`. In production, a missing, invalid, local,
+or non-HTTPS `APP_BASE_URL` makes OAuth and MCP return `503`.
+
+Open `/app/settings/connected-apps` and copy the Claude Code or Codex command shown for `whoisooo`. CIMD needs direct outbound HTTPS from the `php` container; if this installation only has proxy egress, use [Static OAuth clients](#static-oauth-clients) instead:
+
+```text
+claude mcp add --transport http whoisooo <APP_BASE_URL>/mcp
+```
+
+Run the command, then run `/mcp` in Claude Code and select `whoisooo` to start browser sign-in and
+consent. `claude mcp login whoisooo` starts the login flow directly. The Connected apps page shows
+the active grant and can revoke it.
+
+For Codex, use `codex mcp add whoisooo --url <APP_BASE_URL>/mcp`. It finds the server's OAuth support and starts browser sign-in and consent straight away. Run `codex mcp login whoisooo` to sign in again later.
+
+### Outbound access
+
+CIMD metadata fetching is IPv4-only and does not use a proxy. The `php` service keeps
+`dns_opt: [timeout:1, attempts:1]` in
+`docker-compose.prod.yml`; PHP cannot interrupt `gethostbynamel()` during a CIMD lookup, so a slow
+resolver can hold a fetch past its 3-second deadline. Keep these resolver options in custom Compose
+setups that run the PHP container.
+
+### Static OAuth clients
+
+A user needs a static client when their MCP client does not support CIMD, or when this installation
+has only proxy egress. Before adding an entry, get the client's name and OAuth redirect URI from the
+user. After the rebuild, give the user the configured `client_id` so they can enter it in their
+client.
+
+Production ships `oauth.static_clients: []`, so no static client is enabled by default. To add one,
+edit `app/config/packages/oauth.yaml` in the image source:
+
+```yaml
+parameters:
+    oauth.static_clients:
+        - client_id: claude-mcp
+          client_name: Claude
+          redirect_uris:
+              - http://localhost:5000/callback
+```
+
+The file is baked into the image. Rebuild and restart after changing it:
+
+```bash
+docker compose -f docker-compose.prod.yml build
+docker compose -f docker-compose.prod.yml up -d
+```
+
+A local edit to this tracked file can conflict with the file from a later upgrade. A literal `%` in
+this Symfony YAML is written as `%%`. Keep `oauth.static_clients` as a list. Leaving the key empty
+produces `null`; the container boots, but every `/oauth/authorize` request fails with a `500`
+and a `TypeError` is written to the log.
+
+Every entry is validated when the registry is created. An invalid entry throws an uncaught
+`InvalidArgumentException`, so every `/oauth/authorize` request returns `500` until the configuration
+is fixed. Token, refresh, revoke, discovery and `/mcp` continue to work, so existing connections
+continue to work. Symfony logs the zero-based entry and a reason from the registry or validator,
+for example `entry must be an array.`, `client_id must be a string.`, `duplicate client_id.`,
+`Invalid redirect URI.`, `Invalid client metadata.`, or `Only public clients are supported.`.
+
+For a static client, `<id>` is the `client_id` from the YAML entry above, such as `claude-mcp`, and
+`<port>` is any free local port. The server accepts any loopback port; the scheme, host and path must
+match the registered URI. Claude Code uses the callback path `/callback`.
+
+If `whoisooo` is already configured, remove it before adding it again:
+
+```bash
+claude mcp remove whoisooo
+claude mcp add --transport http --client-id <id> --callback-port <port> whoisooo https://leave.example.com/mcp
+```
+
+Run `/mcp` in Claude Code, select `whoisooo`, and sign in. You can also run
+`claude mcp login whoisooo`.
+
+Removing an entry does not revoke grants that already exist for that client. Those grants remain
+until they are revoked or their tokens are gone and normal cleanup removes the grant.
 
 ## Upgrading an existing install
 

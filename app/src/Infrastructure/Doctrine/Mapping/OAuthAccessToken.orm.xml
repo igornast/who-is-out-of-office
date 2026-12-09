@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+    <entity name="App\Infrastructure\Doctrine\Entity\OAuthAccessToken" table="oauth_access_token">
+        <id name="id" type="uuid" column="id"><generator strategy="NONE"/></id>
+        <field name="tokenHash" column="token_hash" type="string" length="64"/>
+        <field name="scopes" column="scopes" type="json"/>
+        <field name="expiresAt" column="expires_at" type="datetime_immutable"/>
+        <field name="createdAt" column="created_at" type="datetime_immutable"/>
+        <field name="updatedAt" column="updated_at" type="datetime_immutable"/>
+        <many-to-one field="oauthGrant" target-entity="App\Infrastructure\Doctrine\Entity\OAuthGrant"><join-column name="oauth_grant_id" referenced-column-name="id" nullable="false" on-delete="CASCADE"/></many-to-one>
+        <unique-constraints><unique-constraint name="uniq_oauth_access_token_hash" columns="token_hash"/></unique-constraints>
+        <indexes><index name="idx_oauth_access_token_grant" columns="oauth_grant_id"/><index name="idx_oauth_access_token_expires" columns="expires_at"/></indexes>
+        <lifecycle-callbacks><lifecycle-callback type="preUpdate" method="updateTimestamp"/></lifecycle-callbacks>
+    </entity>
+</doctrine-mapping>

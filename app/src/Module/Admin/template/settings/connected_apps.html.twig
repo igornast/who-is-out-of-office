@@ -1,0 +1,115 @@
+{% extends '@AppAdmin/layout.html.twig' %}
+
+{% block page_title %}{{ 'settings.connected_apps.title'|trans(domain='admin') }}{% endblock %}
+
+{% block content_header %}
+    <div class="content-header-title">
+        <h1 class="title">{{ 'settings.connected_apps.title'|trans(domain='admin') }}</h1>
+    </div>
+{% endblock %}
+
+{% block main %}
+    <div class="row justify-content-center">
+        <div class="col-lg-10">
+            {% for type, messages in app.flashes %}
+                {% for message in messages %}
+                    <div class="alert alert-{{ type }} connected-apps-alert">
+                        {{ message|trans(domain='admin') }}
+                    </div>
+                {% endfor %}
+            {% endfor %}
+
+            {% if connect_commands is not null %}
+                <div class="settings-card connected-apps-connect-card">
+                    <div class="settings-card-header">
+                        <h2 class="settings-card-title">{{ 'settings.connected_apps.connect.title'|trans(domain='admin') }}</h2>
+                        <p class="settings-card-desc">{{ 'settings.connected_apps.connect.description'|trans(domain='admin') }}</p>
+                    </div>
+                    <div class="settings-card-body">
+                        <div class="connected-apps-clients">
+                            {% for client, command in connect_commands %}
+                                <div class="connected-apps-client">
+                                    <h3 class="connected-apps-client-title">{{ ('settings.connected_apps.connect.' ~ client ~ '.title')|trans(domain='admin') }}</h3>
+                                    <div class="connected-apps-command" data-controller="clipboard" data-clipboard-text-value="{{ command }}" data-clipboard-copied-label-value="{{ 'settings.connected_apps.connect.copied'|trans(domain='admin') }}">
+                                        <code>{{ command }}</code>
+                                        <button type="button" class="btn btn-outline-secondary btn-sm" data-clipboard-target="button" data-action="click->clipboard#copy">
+                                            <i data-lucide="copy" aria-hidden="true"></i>
+                                            <span data-clipboard-target="label">{{ 'settings.connected_apps.connect.copy'|trans(domain='admin') }}</span>
+                                        </button>
+                                    </div>
+                                    <p class="connected-apps-client-hint">{{ ('settings.connected_apps.connect.' ~ client ~ '.hint')|trans(domain='admin') }}</p>
+                                </div>
+                            {% endfor %}
+                        </div>
+                        <p class="connected-apps-other-clients">{{ 'settings.connected_apps.connect.other_clients'|trans({'%resource%': metadata.resource}, domain='admin') }}</p>
+                    </div>
+                </div>
+            {% endif %}
+
+            <div class="settings-card connected-apps-card">
+                <div class="settings-card-header">
+                    <p class="settings-card-desc">{{ 'settings.connected_apps.description'|trans(domain='admin') }}</p>
+                </div>
+
+                {% if not mcp_enabled %}
+                    <div class="connected-apps-unavailable">
+                        <i data-lucide="circle-alert" aria-hidden="true"></i>
+                        <span>{{ 'settings.connected_apps.disabled'|trans(domain='admin') }}</span>
+                    </div>
+                {% elseif metadata is null %}
+                    <div class="connected-apps-unavailable">
+                        <i data-lucide="circle-alert" aria-hidden="true"></i>
+                        <span>{{ 'settings.connected_apps.unavailable'|trans(domain='admin') }}</span>
+                    </div>
+                {% endif %}
+
+                {% if grants is not empty %}
+                    <div class="settings-card-body connected-apps-table-wrapper">
+                        <table class="connected-apps-table">
+                            <thead>
+                                <tr>
+                                    <th>{{ 'settings.connected_apps.field.application'|trans(domain='admin') }}</th>
+                                    <th>{{ 'settings.connected_apps.field.publisher'|trans(domain='admin') }}</th>
+                                    <th>{{ 'settings.connected_apps.field.permissions'|trans(domain='admin') }}</th>
+                                    <th>{{ 'settings.connected_apps.field.connected'|trans(domain='admin') }}</th>
+                                    <th><span class="visually-hidden">{{ 'settings.connected_apps.field.actions'|trans(domain='admin') }}</span></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for grant in grants %}
+                                    <tr data-grant-id="{{ grant.id }}">
+                                        <td data-label="{{ 'settings.connected_apps.field.application'|trans(domain='admin') }}">
+                                            <span class="connected-apps-name">{{ grant.clientName }}</span>
+                                        </td>
+                                        <td data-label="{{ 'settings.connected_apps.field.publisher'|trans(domain='admin') }}" class="connected-apps-host">{{ grant.clientHost ?? ('settings.connected_apps.static_client'|trans(domain='admin')) }}</td>
+                                        <td data-label="{{ 'settings.connected_apps.field.permissions'|trans(domain='admin') }}">
+                                            <div class="connected-apps-scopes">
+                                                {% for scope in grant.scopes %}
+                                                    <span class="connected-apps-scope">{{ ('settings.connected_apps.scope.' ~ scope.value|replace({':': '_'}))|trans(domain='admin') }}</span>
+                                                {% endfor %}
+                                            </div>
+                                        </td>
+                                        <td data-label="{{ 'settings.connected_apps.field.connected'|trans(domain='admin') }}" class="connected-apps-date">{{ grant.createdAt|date('M j, Y') }}</td>
+                                        <td data-label="{{ 'settings.connected_apps.field.actions'|trans(domain='admin') }}" class="connected-apps-actions">
+                                            {{ form_start(revoke_forms[grant.id], {action: path('app_settings_connected_apps_revoke'), attr: { 'data-grant-id': grant.id }}) }}
+                                            {{ form_widget(revoke_forms[grant.id].grantId) }}
+                                            {{ form_widget(revoke_forms[grant.id].submit, {attr: {class: 'btn btn-outline-danger btn-sm'}}) }}
+                                            {{ form_widget(revoke_forms[grant.id]._token) }}
+                                            {{ form_end(revoke_forms[grant.id], {render_rest: false}) }}
+                                        </td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% elseif metadata is not null and mcp_enabled %}
+                    <div class="settings-card-body connected-apps-empty">
+                        <i data-lucide="bot" aria-hidden="true"></i>
+                        <p>{{ 'settings.connected_apps.empty.title'|trans(domain='admin') }}</p>
+                        <span>{{ 'settings.connected_apps.empty.description'|trans(domain='admin') }}</span>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+{% endblock %}

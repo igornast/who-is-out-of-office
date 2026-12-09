@@ -135,6 +135,7 @@ class DashboardController extends AbstractDashboardController
 
         yield MenuItem::section('menu.section.account');
         yield MenuItem::linkToRoute('menu.items.profile', 'fa fa-user', 'app_user_profile');
+        yield MenuItem::linkToRoute('menu.items.connected_apps', 'fa fa-robot', 'app_settings_connected_apps');
     }
 
     /**

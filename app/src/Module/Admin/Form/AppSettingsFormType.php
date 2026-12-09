@@ -58,6 +58,11 @@ class AppSettingsFormType extends AbstractType
                 'help' => 'crud.app_settings.field.skip_weekend_holidays_help',
                 'required' => false,
             ])
+            ->add('mcpEnabled', CheckboxType::class, [
+                'label' => 'crud.app_settings.field.mcp_enabled',
+                'help' => 'crud.app_settings.field.mcp_enabled_help',
+                'required' => false,
+            ])
             ->add('slackStatusSyncEnabled', CheckboxType::class, [
                 'label' => 'crud.app_settings.field.slack_status_sync_enabled',
                 'help' => 'crud.app_settings.field.slack_status_sync_enabled_help',

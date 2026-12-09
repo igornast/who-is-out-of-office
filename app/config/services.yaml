@@ -26,3 +26,22 @@ services:
         arguments:
             $inner: '@.inner'
 
+    oauth.client_metadata_http_client:
+        class: Symfony\Component\HttpClient\NoPrivateNetworkHttpClient
+        arguments: ['@http_client']
+
+    App\Infrastructure\OAuth\ClientMetadataDocumentFetcher:
+        arguments:
+            $httpClient: '@oauth.client_metadata_http_client'
+
+when@test:
+    services:
+        App\Tests\_fixtures\OAuth\FakeHostResolver:
+            public: true
+        App\Infrastructure\OAuth\HostResolverInterface: '@App\Tests\_fixtures\OAuth\FakeHostResolver'
+        App\Tests\_fixtures\OAuth\ClientMetadataHttpResponses:
+            public: true
+        oauth.client_metadata_http_client:
+            class: Symfony\Component\HttpClient\MockHttpClient
+            arguments: ['@App\Tests\_fixtures\OAuth\ClientMetadataHttpResponses']
+

@@ -87,6 +87,38 @@ it('saves leave request and updates user balance when leave type affects balance
     $this->handler->handle($command, $workDaysNumber);
 });
 
+it('returns the saved DTO and records the requested ledger source', function (): void {
+    $userDTO = UserDTOFixture::create(['id' => 'user-mcp']);
+    $leaveTypeDTO = LeaveRequestTypeDTOFixture::create(['isAffectingBalance' => true]);
+    $command = new SaveLeaveRequestCommand(
+        leaveRequestTypeDTO: $leaveTypeDTO,
+        startDate: new DateTimeImmutable('2025-01-10'),
+        endDate: new DateTimeImmutable('2025-01-10'),
+        userDTO: $userDTO,
+        source: BalanceLedgerSourceEnum::Mcp,
+    );
+
+    $this->repository->expects('beginTransaction')->once();
+    $savedDTO = null;
+    $this->repository->expects('saveLeaveRequest')->once()->withArgs(function (App\Shared\DTO\LeaveRequest\LeaveRequestDTO $leaveRequestDTO) use (&$savedDTO): bool {
+        $savedDTO = $leaveRequestDTO;
+
+        return true;
+    });
+    $this->userFacade->expects('recordBalanceChange')->once()->withArgs(
+        fn (RecordBalanceChangeCommand $balanceCommand): bool => BalanceLedgerSourceEnum::Mcp === $balanceCommand->source,
+    );
+    $this->repository->expects('flush')->once();
+    $this->repository->expects('commit')->once();
+    $this->dispatcher->expects('dispatch')->once();
+
+    $result = $this->handler->handle($command, 1);
+
+    expect($result)->toBe($savedDTO)
+        ->and($result)->toBeInstanceOf(App\Shared\DTO\LeaveRequest\LeaveRequestDTO::class)
+        ->and($result->workDays)->toBe(1);
+});
+
 it('saves leave request without updating balance when leave type does not affect balance', function () {
     $userDTO = UserDTOFixture::create(['id' => 'user-456']);
     $leaveTypeDTO = LeaveRequestTypeDTOFixture::create(['isAffectingBalance' => false]);

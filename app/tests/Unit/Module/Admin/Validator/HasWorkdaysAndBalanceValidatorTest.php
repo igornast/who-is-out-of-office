@@ -6,12 +6,16 @@ use App\Infrastructure\Doctrine\Entity\User;
 use App\Module\Admin\DTO\NewLeaveRequestDTO;
 use App\Module\Admin\Validator\HasWorkdaysAndBalance;
 use App\Module\Admin\Validator\HasWorkdaysAndBalanceValidator;
-use App\Shared\DTO\LeaveRequest\LeaveRequestTypeDTO;
-use App\Shared\Facade\AppSettingsFacadeInterface;
+use App\Shared\DTO\LeaveRequest\LeaveRequestSubmissionCheckDTO;
+use App\Shared\Enum\LeaveRequestSubmissionViolationEnum;
+use App\Shared\Enum\BalanceLedgerSourceEnum;
 use App\Shared\Facade\LeaveRequestFacadeInterface;
+use App\Shared\Handler\LeaveRequest\Command\SubmitLeaveRequestCommand;
+use App\Tests\_fixtures\Shared\DTO\LeaveRequest\LeaveRequestSubmissionCheckDTOFixture;
 use App\Tests\_fixtures\Shared\DTO\LeaveRequest\LeaveRequestTypeDTOFixture;
 use Ramsey\Uuid\Uuid;
 use Symfony\Bundle\SecurityBundle\Security;
+use Symfony\Component\Clock\MockClock;
 use Symfony\Component\Form\FormInterface;
 use Symfony\Component\Validator\Violation\ConstraintViolationBuilderInterface;
 use Symfony\Component\Validator\Context\ExecutionContextInterface;
@@ -19,8 +23,6 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
 beforeEach(function (): void {
     $this->security = mock(Security::class);
     $this->leaveRequestFacade = mock(LeaveRequestFacadeInterface::class);
-    $this->appSettingsFacade = mock(AppSettingsFacadeInterface::class);
-
     $this->user = new User(
         id: Uuid::uuid4(),
         firstName: 'John',
@@ -31,28 +33,17 @@ beforeEach(function (): void {
         currentLeaveBalance: 20,
     );
     $this->security->allows('getUser')->andReturn($this->user);
-
-    $this->balanceLeaveType = LeaveRequestTypeDTOFixture::create([
-        'isAffectingBalance' => true,
-        'name' => 'Vacation',
-    ]);
-
-    $this->nonBalanceLeaveType = LeaveRequestTypeDTOFixture::create([
-        'isAffectingBalance' => false,
-        'name' => 'Remote',
-    ]);
-
+    $this->leaveType = LeaveRequestTypeDTOFixture::create(['isAffectingBalance' => true]);
     $this->constraint = new HasWorkdaysAndBalance();
     $this->context = mock(ExecutionContextInterface::class);
-
     $this->validator = new HasWorkdaysAndBalanceValidator(
         security: $this->security,
         leaveRequestFacade: $this->leaveRequestFacade,
-        appSettingsFacade: $this->appSettingsFacade,
+        clock: new MockClock(new DateTimeImmutable('2026-06-15 10:00:00')),
     );
 });
 
-function setupFormContext(object $testCase, LeaveRequestTypeDTO $leaveType): void
+function setupLeaveRequestFormContext(object $testCase, mixed $leaveType): void
 {
     $dto = new NewLeaveRequestDTO(leaveType: $leaveType);
     $parentForm = mock(FormInterface::class);
@@ -63,145 +54,11 @@ function setupFormContext(object $testCase, LeaveRequestTypeDTO $leaveType): voi
 }
 
 it('throws UnexpectedTypeException when leaveType is not a LeaveRequestTypeDTO', function (): void {
-    $dto = new NewLeaveRequestDTO(leaveType: null);
-    $parentForm = mock(FormInterface::class);
-    $parentForm->allows('getData')->andReturn($dto);
-    $form = mock(FormInterface::class);
-    $form->allows('getParent')->andReturn($parentForm);
-    $this->context->allows('getObject')->andReturn($form);
+    setupLeaveRequestFormContext($this, null);
 
-    $this->validator->validateInContext(['start' => new DateTimeImmutable(), 'end' => new DateTimeImmutable()], $this->constraint, $this->context);
-})->throws(Symfony\Component\Validator\Exception\UnexpectedTypeException::class);
-
-it('adds violation when start date is less than minNoticeDays from today', function (): void {
-    $this->appSettingsFacade->allows('minNoticeDays')->andReturn(3);
-    $this->appSettingsFacade->allows('maxConsecutiveDays')->andReturn(0);
-
-    $startDate = new DateTimeImmutable('+1 day');
-    $endDate = new DateTimeImmutable('+2 days');
-
-    setupFormContext($this, $this->balanceLeaveType);
-
-    $violationBuilder = mock(ConstraintViolationBuilderInterface::class);
-    $violationBuilder->allows('setParameter')->andReturn($violationBuilder);
-    $violationBuilder->allows('addViolation');
-    $this->context->expects('buildViolation')
-        ->with($this->constraint->minNoticeDaysMessage)
-        ->once()
-        ->andReturn($violationBuilder);
-
-    $this->validator->validateInContext(['start' => $startDate, 'end' => $endDate], $this->constraint, $this->context);
-});
-
-it('does not add minNoticeDays violation when start date meets minimum notice', function (): void {
-    $this->appSettingsFacade->allows('minNoticeDays')->andReturn(3);
-    $this->appSettingsFacade->allows('maxConsecutiveDays')->andReturn(0);
-
-    $startDate = new DateTimeImmutable('+5 days');
-    $endDate = new DateTimeImmutable('+6 days');
-
-    setupFormContext($this, $this->balanceLeaveType);
-
-    $this->leaveRequestFacade->allows('calculateWorkDays')->andReturn(2);
-
-    $this->context->expects('buildViolation')
-        ->with($this->constraint->minNoticeDaysMessage)
-        ->never();
-
-    $this->validator->validateInContext(['start' => $startDate, 'end' => $endDate], $this->constraint, $this->context);
-});
-
-it('skips minNoticeDays check when setting is 0', function (): void {
-    $this->appSettingsFacade->allows('minNoticeDays')->andReturn(0);
-    $this->appSettingsFacade->allows('maxConsecutiveDays')->andReturn(0);
-
-    $startDate = new DateTimeImmutable('tomorrow');
-    $endDate = new DateTimeImmutable('tomorrow');
-
-    setupFormContext($this, $this->balanceLeaveType);
-
-    $this->leaveRequestFacade->allows('calculateWorkDays')->andReturn(1);
-
-    $this->context->expects('buildViolation')
-        ->with($this->constraint->minNoticeDaysMessage)
-        ->never();
-
-    $this->validator->validateInContext(['start' => $startDate, 'end' => $endDate], $this->constraint, $this->context);
-});
-
-it('skips minNoticeDays check for non-balance leave types', function (): void {
-    setupFormContext($this, $this->nonBalanceLeaveType);
-
-    $startDate = new DateTimeImmutable('tomorrow');
-    $endDate = new DateTimeImmutable('tomorrow');
-
-    $this->context->expects('buildViolation')->never();
-
-    $this->validator->validateInContext(['start' => $startDate, 'end' => $endDate], $this->constraint, $this->context);
-});
-
-it('adds violation when workdays exceed maxConsecutiveDays', function (): void {
-    $this->appSettingsFacade->allows('minNoticeDays')->andReturn(0);
-    $this->appSettingsFacade->allows('maxConsecutiveDays')->andReturn(5);
-
-    $startDate = new DateTimeImmutable('+1 day');
-    $endDate = new DateTimeImmutable('+14 days');
-
-    setupFormContext($this, $this->balanceLeaveType);
-
-    $this->leaveRequestFacade->allows('calculateWorkDays')->andReturn(10);
-
-    $violationBuilder = mock(ConstraintViolationBuilderInterface::class);
-    $violationBuilder->allows('setParameter')->andReturn($violationBuilder);
-    $violationBuilder->allows('addViolation');
-    $this->context->expects('buildViolation')
-        ->with($this->constraint->maxConsecutiveDaysMessage)
-        ->once()
-        ->andReturn($violationBuilder);
-
-    $this->validator->validateInContext(['start' => $startDate, 'end' => $endDate], $this->constraint, $this->context);
-});
-
-it('does not add maxConsecutiveDays violation when within limit', function (): void {
-    $this->appSettingsFacade->allows('minNoticeDays')->andReturn(0);
-    $this->appSettingsFacade->allows('maxConsecutiveDays')->andReturn(10);
-
-    $startDate = new DateTimeImmutable('+1 day');
-    $endDate = new DateTimeImmutable('+5 days');
-
-    setupFormContext($this, $this->balanceLeaveType);
-
-    $this->leaveRequestFacade->allows('calculateWorkDays')->andReturn(5);
-
-    $this->context->expects('buildViolation')
-        ->with($this->constraint->maxConsecutiveDaysMessage)
-        ->never();
-
-    $this->validator->validateInContext(['start' => $startDate, 'end' => $endDate], $this->constraint, $this->context);
-});
-
-it('skips maxConsecutiveDays check when setting is 0', function (): void {
-    $this->appSettingsFacade->allows('minNoticeDays')->andReturn(0);
-    $this->appSettingsFacade->allows('maxConsecutiveDays')->andReturn(0);
-
-    $startDate = new DateTimeImmutable('+1 day');
-    $endDate = new DateTimeImmutable('+30 days');
-
-    setupFormContext($this, $this->balanceLeaveType);
-
-    $this->leaveRequestFacade->allows('calculateWorkDays')->andReturn(20);
-
-    $this->context->expects('buildViolation')
-        ->with($this->constraint->maxConsecutiveDaysMessage)
-        ->never();
-
-    $this->validator->validateInContext(['start' => $startDate, 'end' => $endDate], $this->constraint, $this->context);
-});
-
-it('throws UnexpectedTypeException when the constraint is not HasWorkdaysAndBalance', function (): void {
     $this->validator->validateInContext(
         ['start' => new DateTimeImmutable(), 'end' => new DateTimeImmutable()],
-        new Symfony\Component\Validator\Constraints\NotBlank(),
+        $this->constraint,
         $this->context,
     );
 })->throws(Symfony\Component\Validator\Exception\UnexpectedTypeException::class);
@@ -215,6 +72,14 @@ it('ignores an empty value', function (mixed $value): void {
     'empty string' => [''],
 ]);
 
+it('throws UnexpectedTypeException when the constraint is not HasWorkdaysAndBalance', function (): void {
+    $this->validator->validateInContext(
+        ['start' => new DateTimeImmutable(), 'end' => new DateTimeImmutable()],
+        new Symfony\Component\Validator\Constraints\NotBlank(),
+        $this->context,
+    );
+})->throws(Symfony\Component\Validator\Exception\UnexpectedTypeException::class);
+
 it('throws UnexpectedValueException when the value is not a date range', function (): void {
     $this->validator->validateInContext('2026-01-01', $this->constraint, $this->context);
 })->throws(Symfony\Component\Validator\Exception\UnexpectedValueException::class);
@@ -226,72 +91,88 @@ it('throws UnexpectedValueException when the range has no end date', function ()
 it('throws AccessDeniedHttpException when nobody is authenticated', function (): void {
     $security = mock(Security::class);
     $security->allows('getUser')->andReturn(null);
+    $validator = new HasWorkdaysAndBalanceValidator($security, $this->leaveRequestFacade, new MockClock(new DateTimeImmutable('2026-06-15 10:00:00')));
 
-    $validator = new HasWorkdaysAndBalanceValidator(
-        security: $security,
-        leaveRequestFacade: $this->leaveRequestFacade,
-        appSettingsFacade: $this->appSettingsFacade,
+    $validator->validateInContext(
+        ['start' => new DateTimeImmutable(), 'end' => new DateTimeImmutable()],
+        $this->constraint,
+        $this->context,
     );
-    $validator->validateInContext(['start' => new DateTimeImmutable(), 'end' => new DateTimeImmutable()], $this->constraint, $this->context);
 })->throws(Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException::class);
 
-it('adds violation when the range contains no workdays', function (): void {
-    $this->appSettingsFacade->allows('minNoticeDays')->andReturn(0);
-    $this->appSettingsFacade->allows('maxConsecutiveDays')->andReturn(0);
+it('maps each violation to the matching constraint message', function (LeaveRequestSubmissionViolationEnum $violation, string $message, ?int $limit): void {
+    setupLeaveRequestFormContext($this, $this->leaveType);
+    $check = new LeaveRequestSubmissionCheckDTO(
+        in_array($violation, [
+            LeaveRequestSubmissionViolationEnum::MinNotice,
+            LeaveRequestSubmissionViolationEnum::MaxConsecutiveDays,
+        ], true) ? 7 : 3,
+        1,
+        true,
+        $violation,
+        $limit,
+    );
+    $this->leaveRequestFacade->expects('checkSubmission')->once()->andReturn($check);
 
-    setupFormContext($this, $this->balanceLeaveType);
-
-    $this->leaveRequestFacade->allows('calculateWorkDays')->andReturn(0);
-
-    $violationBuilder = mock(ConstraintViolationBuilderInterface::class);
-    $violationBuilder->allows('addViolation');
-    $this->context->expects('buildViolation')
-        ->with($this->constraint->noWorkdaysMessage)
-        ->once()
-        ->andReturn($violationBuilder);
+    $builder = mock(ConstraintViolationBuilderInterface::class);
+    $parameter = match ($violation) {
+        LeaveRequestSubmissionViolationEnum::MinNotice,
+        LeaveRequestSubmissionViolationEnum::MaxConsecutiveDays => ['{{ days }}', '3'],
+        LeaveRequestSubmissionViolationEnum::OutsideDateWindow => ['%from%', '2025-01-01'],
+        default => null,
+    };
+    if (null === $parameter) {
+        $builder->expects('setParameter')->never();
+    } else {
+        $builder->expects('setParameter')->with(...$parameter)->once()->andReturn($builder);
+        if (LeaveRequestSubmissionViolationEnum::OutsideDateWindow === $violation) {
+            $builder->expects('setParameter')->with('%to%', '2027-12-31')->once()->andReturn($builder);
+        }
+    }
+    $builder->expects('addViolation')->once();
+    $this->context->expects('buildViolation')->with($message)->once()->andReturn($builder);
 
     $this->validator->validateInContext(
-        ['start' => new DateTimeImmutable('+1 day'), 'end' => new DateTimeImmutable('+2 days')],
+        ['start' => new DateTimeImmutable('2026-06-16'), 'end' => new DateTimeImmutable('2026-06-18')],
         $this->constraint,
         $this->context,
     );
-});
+})->with([
+    'min notice' => [LeaveRequestSubmissionViolationEnum::MinNotice, 'Leave requests must be submitted at least {{ days }} days in advance.', 3],
+    'max consecutive days' => [LeaveRequestSubmissionViolationEnum::MaxConsecutiveDays, 'Leave requests cannot exceed {{ days }} consecutive workdays.', 3],
+    'no workdays' => [LeaveRequestSubmissionViolationEnum::NoWorkdays, 'The selected range does not include any workdays.', null],
+    'insufficient balance' => [LeaveRequestSubmissionViolationEnum::InsufficientBalance, 'leave_request.validation.insufficient_balance', null],
+    'invalid date range' => [LeaveRequestSubmissionViolationEnum::InvalidDateRange, 'leave_request.validation.invalid_date_range', null],
+    'outside date window' => [LeaveRequestSubmissionViolationEnum::OutsideDateWindow, 'leave_request.validation.outside_date_window', null],
+    'unknown leave type' => [LeaveRequestSubmissionViolationEnum::UnknownLeaveType, 'The selected range does not include any workdays.', null],
+]);
 
-it('adds violation when the leave balance is lower than the requested workdays', function (): void {
-    $this->appSettingsFacade->allows('minNoticeDays')->andReturn(0);
-    $this->appSettingsFacade->allows('maxConsecutiveDays')->andReturn(0);
-
-    setupFormContext($this, $this->balanceLeaveType);
-
-    $this->leaveRequestFacade->allows('calculateWorkDays')->andReturn($this->user->currentLeaveBalance + 1);
-
-    $violationBuilder = mock(ConstraintViolationBuilderInterface::class);
-    $violationBuilder->allows('addViolation');
-    $this->context->expects('buildViolation')
-        ->with($this->constraint->notEnoughBalanceMessage)
-        ->once()
-        ->andReturn($violationBuilder);
-
-    $this->validator->validateInContext(
-        ['start' => new DateTimeImmutable('+1 day'), 'end' => new DateTimeImmutable('+40 days')],
-        $this->constraint,
-        $this->context,
+it('adds no violation when the check allows the request', function (): void {
+    setupLeaveRequestFormContext($this, $this->leaveType);
+    $this->leaveRequestFacade->expects('checkSubmission')->once()->andReturn(
+        LeaveRequestSubmissionCheckDTOFixture::create(),
     );
-});
-
-it('adds no violation when workdays fit within the leave balance', function (): void {
-    $this->appSettingsFacade->allows('minNoticeDays')->andReturn(0);
-    $this->appSettingsFacade->allows('maxConsecutiveDays')->andReturn(0);
-
-    setupFormContext($this, $this->balanceLeaveType);
-
-    $this->leaveRequestFacade->allows('calculateWorkDays')->andReturn($this->user->currentLeaveBalance);
-
     $this->context->expects('buildViolation')->never();
 
     $this->validator->validateInContext(
-        ['start' => new DateTimeImmutable('+1 day'), 'end' => new DateTimeImmutable('+30 days')],
+        ['start' => new DateTimeImmutable('2026-06-16'), 'end' => new DateTimeImmutable('2026-06-18')],
         $this->constraint,
         $this->context,
     );
+});
+
+it('builds the check command from the logged-in user and the form DTO', function (): void {
+    setupLeaveRequestFormContext($this, $this->leaveType);
+    $start = new DateTimeImmutable('2026-06-16');
+    $end = new DateTimeImmutable('2026-06-18');
+    $this->leaveRequestFacade->expects('checkSubmission')->once()->withArgs(
+        fn (SubmitLeaveRequestCommand $command): bool => $command->userId === $this->user->id->toString()
+            && $command->leaveTypeId === $this->leaveType->id->toString()
+            && $command->startDate == $start
+            && $command->endDate == $end
+            && BalanceLedgerSourceEnum::App === $command->source,
+    )->andReturn(new LeaveRequestSubmissionCheckDTO(3, 20, true));
+    $this->context->expects('buildViolation')->never();
+
+    $this->validator->validateInContext(['start' => $start, 'end' => $end], $this->constraint, $this->context);
 });

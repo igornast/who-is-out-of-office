@@ -13,9 +13,15 @@ use App\Shared\Enum\BalanceLedgerSourceEnum;
 use App\Shared\Enum\LeaveRequestPermission;
 use App\Shared\Enum\LeaveRequestStatusEnum;
 use App\Shared\Exception\InsufficientLeaveBalanceException;
+use App\Shared\Exception\LeaveRequestSubmissionRejectedException;
+use App\Shared\Exception\LeaveRequestWithdrawalRejectedException;
+use App\Shared\Enum\LeaveRequestSubmissionViolationEnum;
 use App\Shared\Facade\EmailFacadeInterface;
 use App\Shared\Facade\LeaveRequestFacadeInterface;
-use App\Shared\Handler\LeaveRequest\Command\SaveLeaveRequestCommand;
+use App\Shared\Handler\LeaveRequest\Command\SubmitLeaveRequestCommand;
+use App\Shared\Handler\LeaveRequest\Command\WithdrawLeaveRequestCommand;
+use App\Shared\Enum\LeaveRequestWithdrawalViolationEnum;
+use App\Shared\Service\LeaveRequestSubmissionDateWindow;
 use EasyCorp\Bundle\EasyAdminBundle\Attribute\AdminRoute;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -27,6 +33,7 @@ use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Symfony\Contracts\Translation\TranslatorInterface;
+use Psr\Clock\ClockInterface;
 
 #[IsGranted('ROLE_USER')]
 class LeaveRequestActionController extends AbstractController
@@ -36,6 +43,7 @@ class LeaveRequestActionController extends AbstractController
         private readonly LeaveRequestFacadeInterface $leaveRequestFacade,
         private readonly TranslatorInterface $translator,
         private readonly EmailFacadeInterface $emailFacade,
+        private readonly ClockInterface $clock,
     ) {
     }
 
@@ -45,22 +53,25 @@ class LeaveRequestActionController extends AbstractController
         return $this->handleAction($request, $id, 'withdraw', function (LeaveRequestDTO $dto): void {
             $this->denyAccessUnlessGranted(LeaveRequestPermission::Withdraw->value, $dto);
 
-            if (!in_array($dto->status, [LeaveRequestStatusEnum::Pending, LeaveRequestStatusEnum::Approved], true)) {
-                throw new \DomainException('Only pending or approved requests can be withdrawn.');
+            try {
+                $withdrawn = $this->leaveRequestFacade->withdraw(new WithdrawLeaveRequestCommand(
+                    leaveRequestId: $dto->id->toString(),
+                    actorUserId: $this->getCurrentUser()->id->toString(),
+                ));
+            } catch (LeaveRequestWithdrawalRejectedException $e) {
+                throw match ($e->violation) {
+                    LeaveRequestWithdrawalViolationEnum::NotWithdrawable => new \DomainException(
+                        $this->translator->trans('leave_request.action.error.only_pending_or_approved_withdraw', domain: 'admin'),
+                    ),
+                    LeaveRequestWithdrawalViolationEnum::StatusChanged => new \DomainException(
+                        $this->translator->trans('leave_request.action.error.status_changed', domain: 'admin'),
+                    ),
+                    LeaveRequestWithdrawalViolationEnum::NotOwner => new AccessDeniedException(),
+                    LeaveRequestWithdrawalViolationEnum::NotFound => new NotFoundHttpException(),
+                };
             }
 
-            $dto->status = LeaveRequestStatusEnum::Withdrawn;
-            $transitionApplied = $this->leaveRequestFacade->updateAndRestoreBalanceIfNeeded(
-                $dto,
-                BalanceLedgerSourceEnum::App,
-                $this->getCurrentUser()->id->toString(),
-            );
-
-            if (!$transitionApplied) {
-                throw new \DomainException($this->translator->trans('leave_request.action.error.status_changed', domain: 'admin'));
-            }
-
-            $this->emailFacade->sendLeaveRequestWithdrawnEmail($dto);
+            $dto->status = $withdrawn->status;
         });
     }
 
@@ -180,12 +191,30 @@ class LeaveRequestActionController extends AbstractController
 
         if ($form->isSubmitted() && $form->isValid()) {
             try {
-                $this->leaveRequestFacade->save(new SaveLeaveRequestCommand(
-                    $dto->leaveType,
-                    $dto->startDate,
-                    $dto->endDate,
-                    UserDTO::fromEntity($this->getCurrentUser()),
+                $this->leaveRequestFacade->submit(new SubmitLeaveRequestCommand(
+                    userId: $this->getCurrentUser()->id->toString(),
+                    leaveTypeId: ($dto->leaveType ?? throw new \LogicException('The leave type is required.'))->id->toString(),
+                    startDate: $dto->startDate ?? throw new \LogicException('The leave start date is required.'),
+                    endDate: $dto->endDate ?? throw new \LogicException('The leave end date is required.'),
                 ));
+            } catch (LeaveRequestSubmissionRejectedException $e) {
+                $parameters = [];
+                if (null !== $e->limit) {
+                    $parameters['%days%'] = $e->limit;
+                }
+                if (LeaveRequestSubmissionViolationEnum::OutsideDateWindow === $e->violation) {
+                    $bounds = LeaveRequestSubmissionDateWindow::bounds($this->clock);
+                    $parameters['%from%'] = $bounds['from']->format('Y-m-d');
+                    $parameters['%to%'] = $bounds['to']->format('Y-m-d');
+                }
+
+                $this->addFlash('danger', $this->translator->trans(
+                    $e->violation->messageKey(),
+                    $parameters,
+                    'validators',
+                ));
+
+                return $this->redirect($this->urlGenerator->generate('app_dashboard_requests_new'));
             } catch (InsufficientLeaveBalanceException) {
                 $this->addFlash('danger', $this->translator->trans(
                     'leave_request.validation.insufficient_balance',

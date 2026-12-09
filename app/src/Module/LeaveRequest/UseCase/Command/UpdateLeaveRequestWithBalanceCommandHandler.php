@@ -9,6 +9,7 @@ use App\Shared\DTO\LeaveRequest\LeaveRequestDTO;
 use App\Shared\Enum\BalanceLedgerEntryTypeEnum;
 use App\Shared\Enum\BalanceLedgerSourceEnum;
 use App\Shared\Enum\LeaveRequestStatusEnum;
+use App\Shared\Exception\LeaveRequestNotFoundException;
 use App\Shared\Facade\UserFacadeInterface;
 use App\Shared\Handler\User\Command\RecordBalanceChangeCommand;
 
@@ -36,7 +37,7 @@ class UpdateLeaveRequestWithBalanceCommandHandler
             $current = $this->leaveRequestRepository->findByIdForUpdate($leaveRequestDTO->id->toString());
 
             if (null === $current) {
-                throw new \DomainException(sprintf('Leave request "%s" not found.', $leaveRequestDTO->id->toString()));
+                throw new LeaveRequestNotFoundException($leaveRequestDTO->id->toString());
             }
 
             if (!$this->canTransition($current->status, $leaveRequestDTO->status)) {

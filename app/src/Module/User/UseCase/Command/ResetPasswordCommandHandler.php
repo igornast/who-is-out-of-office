@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Module\User\UseCase\Command;
 
+use App\Module\User\Event\UserPasswordChangedEvent;
 use App\Module\User\DTO\PasswordHashUserDTO;
 use App\Module\User\Repository\PasswordResetTokenRepositoryInterface;
 use App\Module\User\Repository\UserRepositoryInterface;
 use App\Shared\DTO\PasswordResetTokenDTO;
 use Psr\Clock\ClockInterface;
+use Psr\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
 class ResetPasswordCommandHandler
@@ -18,6 +20,7 @@ class ResetPasswordCommandHandler
         private readonly UserRepositoryInterface $userRepository,
         private readonly UserPasswordHasherInterface $passwordHasher,
         private readonly ClockInterface $clock,
+        private readonly EventDispatcherInterface $eventDispatcher,
     ) {
     }
 
@@ -42,6 +45,7 @@ class ResetPasswordCommandHandler
         );
 
         $this->userRepository->updatePassword($userDTO->id, $hashedPassword);
+        $this->eventDispatcher->dispatch(new UserPasswordChangedEvent($userDTO->id));
         $this->tokenRepository->removeByToken($token);
 
         return true;

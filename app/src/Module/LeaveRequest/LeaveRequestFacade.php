@@ -6,9 +6,11 @@ namespace App\Module\LeaveRequest;
 
 use App\Module\LeaveRequest\UseCase\Command\MarkExternalStatusSyncedCommandHandler;
 use App\Module\LeaveRequest\UseCase\Command\RemoveLeaveRequestCommandHandler;
-use App\Module\LeaveRequest\UseCase\Command\SaveLeaveRequestCommandHandler;
+use App\Module\LeaveRequest\UseCase\Command\SubmitLeaveRequestCommandHandler;
 use App\Module\LeaveRequest\UseCase\Command\UpdateLeaveRequestWithBalanceCommandHandler;
+use App\Module\LeaveRequest\UseCase\Command\WithdrawLeaveRequestCommandHandler;
 use App\Module\LeaveRequest\UseCase\Query\CalculateWorkDaysQueryHandler;
+use App\Module\LeaveRequest\UseCase\Query\CheckLeaveRequestSubmissionQueryHandler;
 use App\Module\LeaveRequest\UseCase\Query\CountAbsencesThisWeekQueryHandler;
 use App\Module\LeaveRequest\UseCase\Query\GetAllLeaveTypesQueryHandler;
 use App\Module\LeaveRequest\UseCase\Query\CountAllPendingRequestsQueryHandler;
@@ -32,11 +34,13 @@ use App\Module\LeaveRequest\UseCase\Query\GetUpcomingLeaveRequestsQueryHandler;
 use App\Shared\DTO\Dashboard\DashboardStatsDTO;
 use App\Shared\DTO\Dashboard\LeaveBalanceDTO;
 use App\Shared\DTO\LeaveRequest\LeaveRequestDTO;
+use App\Shared\DTO\LeaveRequest\LeaveRequestSubmissionCheckDTO;
 use App\Shared\DTO\LeaveRequest\LeaveRequestTypeDTO;
 use App\Shared\Enum\BalanceLedgerSourceEnum;
 use App\Shared\Enum\LeaveRequestStatusEnum;
 use App\Shared\Facade\LeaveRequestFacadeInterface;
-use App\Shared\Handler\LeaveRequest\Command\SaveLeaveRequestCommand;
+use App\Shared\Handler\LeaveRequest\Command\SubmitLeaveRequestCommand;
+use App\Shared\Handler\LeaveRequest\Command\WithdrawLeaveRequestCommand;
 use App\Shared\Handler\LeaveRequest\Query\CalculateWorkdaysQuery;
 
 final class LeaveRequestFacade implements LeaveRequestFacadeInterface
@@ -47,7 +51,9 @@ final class LeaveRequestFacade implements LeaveRequestFacadeInterface
         private readonly GetLeaveRequestQueryHandler $getLeaveRequestHandler,
         private readonly GetLeaveTypeQueryHandler $getLeaveTypeHandler,
         private readonly GetUpcomingLeaveRequestsQueryHandler $getUpcomingLeaveRequestsHandler,
-        private readonly SaveLeaveRequestCommandHandler $saveLeaveRequestCommandHandler,
+        private readonly CheckLeaveRequestSubmissionQueryHandler $checkLeaveRequestSubmissionHandler,
+        private readonly SubmitLeaveRequestCommandHandler $submitLeaveRequestCommandHandler,
+        private readonly WithdrawLeaveRequestCommandHandler $withdrawLeaveRequestCommandHandler,
         private readonly GetLeaveRequestsForDatesQueryHandler $getLeaveRequestForDatesHandler,
         private readonly GetLeaveRequestsForDatesGroupedByUserIdQueryHandler $getLeaveRequestForDatesGroupedByUserIdHandler,
         private readonly RemoveLeaveRequestCommandHandler $removeRequestHandler,
@@ -111,19 +117,19 @@ final class LeaveRequestFacade implements LeaveRequestFacadeInterface
         return $this->updateLeaveRequestWithBalanceHandler->handle($leaveRequestDTO, $source, $actorUserId);
     }
 
-    public function save(SaveLeaveRequestCommand $command): void
+    public function checkSubmission(SubmitLeaveRequestCommand $command): LeaveRequestSubmissionCheckDTO
     {
-        $query = new CalculateWorkdaysQuery(
-            startDate: $command->startDate,
-            endDate: $command->endDate,
-            userWorkingDays: $command->userDTO->workingDays,
-            holidayCalendarCountryCode: $command->userDTO->calendarCountryCode,
-            subdivisionCode: $command->userDTO->subdivisionCode,
-        );
+        return $this->checkLeaveRequestSubmissionHandler->handle($command);
+    }
 
-        $workDays = $this->calculateWorkDays($query);
+    public function submit(SubmitLeaveRequestCommand $command): LeaveRequestDTO
+    {
+        return $this->submitLeaveRequestCommandHandler->handle($command);
+    }
 
-        $this->saveLeaveRequestCommandHandler->handle($command, $workDays);
+    public function withdraw(WithdrawLeaveRequestCommand $command): LeaveRequestDTO
+    {
+        return $this->withdrawLeaveRequestCommandHandler->handle($command);
     }
 
     /**

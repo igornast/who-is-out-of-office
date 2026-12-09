@@ -30,6 +30,9 @@ services:
             APP_SETTINGS_FILE: /var/www/settings/app_setting.yaml
         env_file:
             - ./app/.env.local
+        dns_opt:
+            - timeout:1
+            - attempts:1
         volumes:
             - public_assets:/var/www/public/assets
             - public_bundles:/var/www/public/bundles

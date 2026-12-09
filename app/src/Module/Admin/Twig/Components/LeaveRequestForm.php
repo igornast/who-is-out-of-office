@@ -10,10 +10,10 @@ use App\Module\Admin\Form\NewLeaveRequestFormType;
 use App\Shared\DTO\Holiday\PublicHolidayDTO;
 use App\Shared\DTO\LeaveRequest\LeaveRequestDTO;
 use App\Shared\Enum\LeaveRequestStatusEnum;
-use App\Shared\Facade\AppSettingsFacadeInterface;
 use App\Shared\Facade\HolidayFacadeInterface;
 use App\Shared\Facade\LeaveRequestFacadeInterface;
-use App\Shared\Handler\LeaveRequest\Query\CalculateWorkdaysQuery;
+use App\Shared\Enum\LeaveRequestSubmissionViolationEnum;
+use App\Shared\Handler\LeaveRequest\Command\SubmitLeaveRequestCommand;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\Form\FormInterface;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
@@ -125,7 +125,6 @@ class LeaveRequestForm extends AbstractController
         #[CurrentUser]
         User $user,
         LeaveRequestFacadeInterface $leaveRequestFacade,
-        AppSettingsFacadeInterface $appSettingsFacade,
     ): void {
         $this->isSubmitDisabled = true;
         $this->infoBox = '';
@@ -140,13 +139,6 @@ class LeaveRequestForm extends AbstractController
             return;
         }
 
-        $leaveTypeDTO = $this->leaveRequestFacade->getLeaveTypeById($this->leaveType);
-        if (null === $leaveTypeDTO || false === $leaveTypeDTO->isAffectingBalance) {
-            $this->isSubmitDisabled = false;
-
-            return;
-        }
-
         if (empty($end)) {
             $end = $start;
         }
@@ -158,45 +150,43 @@ class LeaveRequestForm extends AbstractController
             throw new \InvalidArgumentException('Start date and end date are not valid');
         }
 
-        $minNoticeDays = $appSettingsFacade->minNoticeDays();
-        if ($minNoticeDays > 0) {
-            $today = new \DateTimeImmutable('today');
-            $earliestAllowed = $today->modify(sprintf('+%d days', $minNoticeDays));
-
-            if ($startDate < $earliestAllowed) {
-                $this->infoBox = $this->generateMinNoticeBox($minNoticeDays);
-
-                return;
-            }
-        }
-
-        $query = new CalculateWorkdaysQuery(
+        $check = $leaveRequestFacade->checkSubmission(new SubmitLeaveRequestCommand(
+            userId: $user->id->toString(),
+            leaveTypeId: $this->leaveType,
             startDate: $startDate,
             endDate: $endDate,
-            userWorkingDays: $user->workingDays,
-            holidayCalendarCountryCode: $user->holidayCalendar?->countryCode,
-            subdivisionCode: $user->subdivisionCode,
-        );
+        ));
 
-        $workdaysNumber = $leaveRequestFacade->calculateWorkDays($query);
+        $violation = $check->violation;
+        if (LeaveRequestSubmissionViolationEnum::InvalidDateRange === $violation
+            || LeaveRequestSubmissionViolationEnum::OutsideDateWindow === $violation
+        ) {
+            return;
+        }
 
-        $maxConsecutiveDays = $appSettingsFacade->maxConsecutiveDays();
-        if ($maxConsecutiveDays > 0 && $workdaysNumber > $maxConsecutiveDays) {
-            $this->infoBox = $this->generateMaxConsecutiveDaysBox($maxConsecutiveDays);
+        if (false === $check->affectsBalance || LeaveRequestSubmissionViolationEnum::UnknownLeaveType === $violation) {
+            $this->isSubmitDisabled = false;
 
             return;
         }
 
-        $remainingBalance = $user->currentLeaveBalance - $workdaysNumber;
-
-        if ($remainingBalance < 0) {
-            $this->infoBox = $this->generateNoBalanceBox($user->currentLeaveBalance);
+        if (null === $violation) {
+            $this->infoBox = $this->generateInfoBox($check->workDays, $check->currentBalance - $check->workDays);
+            $this->isSubmitDisabled = false;
 
             return;
         }
 
-        $this->infoBox = $this->generateInfoBox($workdaysNumber, $remainingBalance);
-        $this->isSubmitDisabled = false;
+        match ($violation) {
+            LeaveRequestSubmissionViolationEnum::MinNotice => $this->infoBox = $this->generateMinNoticeBox($check->limit ?? 0),
+            LeaveRequestSubmissionViolationEnum::MaxConsecutiveDays => $this->infoBox = $this->generateMaxConsecutiveDaysBox($check->limit ?? 0),
+            LeaveRequestSubmissionViolationEnum::InsufficientBalance => $this->infoBox = $this->generateNoBalanceBox($check->currentBalance),
+            LeaveRequestSubmissionViolationEnum::NoWorkdays => $this->infoBox = $this->generateInfoBox(0, $check->currentBalance),
+        };
+
+        if (LeaveRequestSubmissionViolationEnum::NoWorkdays === $violation) {
+            $this->isSubmitDisabled = false;
+        }
     }
 
     /**

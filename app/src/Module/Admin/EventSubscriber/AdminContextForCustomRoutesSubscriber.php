@@ -22,6 +22,8 @@ class AdminContextForCustomRoutesSubscriber implements EventSubscriberInterface
         'app_settings_integrations',
         'app_settings_account_security',
         'app_settings_appearance',
+        'app_settings_connected_apps',
+        'app_settings_connected_apps_revoke',
         'app_settings_holidays_import',
         'app_two_factor_setup',
         'app_two_factor_recovery_codes',

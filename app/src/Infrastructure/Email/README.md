@@ -43,7 +43,7 @@ Email/
 | **Pending Approval** | Employee | New leave request submitted (`LeaveRequestSavedEvent`) |
 | **Approved** | Employee | Manager approves via UI, Slack, or auto-approve |
 | **Rejected** | Employee | Manager rejects via UI or Slack |
-| **Withdrawn** | Employee | Employee withdraws their request via UI |
+| **Withdrawn** | Employee | `WithdrawLeaveRequestCommandHandler` sends after an employee withdraws through the UI or MCP |
 
 ## Async Dispatch Flow
 
@@ -67,6 +67,7 @@ flowchart TD
     subgraph Triggers
         EV[LeaveRequestSavedEvent]
         UI[LeaveRequestActionController]
+        WH[WithdrawLeaveRequestCommandHandler<br/>UI and MCP]
         SL[PostInteractiveRequestController]
         AA[LeaveRequestAutoApprovedMessageHandler]
     end
@@ -82,7 +83,8 @@ flowchart TD
     end
 
     EV -->|pending approval| F
-    UI -->|approve / reject / withdraw| F
+    UI -->|approve / reject| F
+    WH -->|withdraw| F
     SL -->|approve / reject| F
     AA -->|approved| F
 
@@ -92,6 +94,9 @@ flowchart TD
     MH -->|Rejected| RJ
     MH -->|Withdrawn| WD
 ```
+
+`WithdrawLeaveRequestCommandHandler` sends the withdrawn email after the shared withdrawal use
+case succeeds, so UI and MCP withdrawals follow the same notification path.
 
 ## User Preference
 

@@ -5,11 +5,14 @@ declare(strict_types=1);
 namespace App\Module\Admin\Validator;
 
 use App\Infrastructure\Doctrine\Entity\User;
-use App\Shared\DTO\LeaveRequest\LeaveRequestTypeDTO;
 use App\Module\Admin\DTO\NewLeaveRequestDTO;
-use App\Shared\Facade\AppSettingsFacadeInterface;
+use App\Shared\DTO\LeaveRequest\LeaveRequestSubmissionCheckDTO;
+use App\Shared\DTO\LeaveRequest\LeaveRequestTypeDTO;
+use App\Shared\Enum\LeaveRequestSubmissionViolationEnum;
 use App\Shared\Facade\LeaveRequestFacadeInterface;
-use App\Shared\Handler\LeaveRequest\Query\CalculateWorkdaysQuery;
+use App\Shared\Handler\LeaveRequest\Command\SubmitLeaveRequestCommand;
+use App\Shared\Service\LeaveRequestSubmissionDateWindow;
+use Psr\Clock\ClockInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\Form\Form;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
@@ -23,7 +26,7 @@ class HasWorkdaysAndBalanceValidator extends ConstraintValidator
     public function __construct(
         private readonly Security $security,
         private readonly LeaveRequestFacadeInterface $leaveRequestFacade,
-        private readonly AppSettingsFacadeInterface $appSettingsFacade,
+        private readonly ClockInterface $clock,
     ) {
     }
 
@@ -54,63 +57,50 @@ class HasWorkdaysAndBalanceValidator extends ConstraintValidator
 
         /** @var NewLeaveRequestDTO $newLeaveRequestDTO */
         $newLeaveRequestDTO = $form->getParent()?->getData();
-
         $leaveType = $newLeaveRequestDTO->leaveType;
         if (!$leaveType instanceof LeaveRequestTypeDTO) {
             throw new UnexpectedTypeException($leaveType, LeaveRequestTypeDTO::class);
         }
 
-        if (false === $leaveType->isAffectingBalance) {
-            return;
-        }
-
-        $minNoticeDays = $this->appSettingsFacade->minNoticeDays();
-        if ($minNoticeDays > 0) {
-            $today = new \DateTimeImmutable('today');
-            $earliestAllowed = $today->modify(sprintf('+%d days', $minNoticeDays));
-
-            if ($value['start'] < $earliestAllowed) {
-                $this->context
-                    ->buildViolation($constraint->minNoticeDaysMessage)
-                    ->setParameter('{{ days }}', (string) $minNoticeDays)
-                    ->addViolation();
-
-                return;
-            }
-        }
-
-        $query = new CalculateWorkdaysQuery(
+        $check = $this->leaveRequestFacade->checkSubmission(new SubmitLeaveRequestCommand(
+            userId: $user->id->toString(),
+            leaveTypeId: $leaveType->id->toString(),
             startDate: $value['start'],
             endDate: $value['end'],
-            userWorkingDays: $user->workingDays,
-            holidayCalendarCountryCode: $user->holidayCalendar?->countryCode,
-            subdivisionCode: $user->subdivisionCode,
-        );
+        ));
 
-        $workdays = $this->leaveRequestFacade->calculateWorkDays($query);
-
-        $maxConsecutiveDays = $this->appSettingsFacade->maxConsecutiveDays();
-        if ($maxConsecutiveDays > 0 && $workdays > $maxConsecutiveDays) {
-            $this->context
-                ->buildViolation($constraint->maxConsecutiveDaysMessage)
-                ->setParameter('{{ days }}', (string) $maxConsecutiveDays)
-                ->addViolation();
-
+        if ($check->isAllowed()) {
             return;
         }
 
-        if ($workdays < 1) {
-            $this->context
-                ->buildViolation($constraint->noWorkdaysMessage)
-                ->addViolation();
+        $this->addViolation($constraint, $check);
+    }
 
-            return;
+    private function addViolation(HasWorkdaysAndBalance $constraint, LeaveRequestSubmissionCheckDTO $check): void
+    {
+        $violation = $check->violation ?? LeaveRequestSubmissionViolationEnum::UnknownLeaveType;
+        $message = match ($violation) {
+            LeaveRequestSubmissionViolationEnum::MinNotice => $constraint->minNoticeDaysMessage,
+            LeaveRequestSubmissionViolationEnum::MaxConsecutiveDays => $constraint->maxConsecutiveDaysMessage,
+            LeaveRequestSubmissionViolationEnum::NoWorkdays,
+            LeaveRequestSubmissionViolationEnum::UnknownLeaveType => $constraint->noWorkdaysMessage,
+            LeaveRequestSubmissionViolationEnum::InsufficientBalance => $constraint->notEnoughBalanceMessage,
+            LeaveRequestSubmissionViolationEnum::InvalidDateRange => $constraint->invalidDateRangeMessage,
+            LeaveRequestSubmissionViolationEnum::OutsideDateWindow => $constraint->outsideDateWindowMessage,
+        };
+
+        $builder = $this->context->buildViolation($message);
+        if (in_array($violation, [LeaveRequestSubmissionViolationEnum::MinNotice, LeaveRequestSubmissionViolationEnum::MaxConsecutiveDays], true)) {
+            $builder->setParameter('{{ days }}', (string) $check->limit);
         }
 
-        if ($user->currentLeaveBalance < $workdays) {
-            $this->context
-                ->buildViolation($constraint->notEnoughBalanceMessage)
-                ->addViolation();
+        if (LeaveRequestSubmissionViolationEnum::OutsideDateWindow === $violation) {
+            $bounds = LeaveRequestSubmissionDateWindow::bounds($this->clock);
+            $builder
+                ->setParameter('%from%', $bounds['from']->format('Y-m-d'))
+                ->setParameter('%to%', $bounds['to']->format('Y-m-d'));
         }
+
+        $builder->addViolation();
     }
 }

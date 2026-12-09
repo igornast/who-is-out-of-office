@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Infrastructure\Slack\Exception\SlackNotificationPersistenceException;
 use App\Infrastructure\Slack\Repository\LeaveRequestSlackNotificationRepositoryInterface;
 use App\Infrastructure\Slack\UseCase\Command\NotifyNewLeaveRequestCommandHandler;
 use App\Shared\Enum\LeaveRequestStatusEnum;
@@ -146,4 +147,31 @@ it('does not save notification when chatter returns null', function () {
         ->never();
 
     $this->handler->handle($leaveRequestDTO);
+});
+
+it('wraps notification persistence failures after sending', function (): void {
+    $leaveRequestDTO = LeaveRequestDTOFixture::create([
+        'id' => Uuid::fromString('123e4567-e89b-12d3-a456-426614174000'),
+        'status' => LeaveRequestStatusEnum::Pending,
+        'approvedBy' => null,
+    ]);
+    $exception = new RuntimeException('Notification persistence failed.');
+
+    $this->urlGenerator
+        ->expects('generate')
+        ->once()
+        ->andReturn('https://example.com/test');
+    $this->chatter
+        ->expects('send')
+        ->once()
+        ->andReturn(new SlackSentMessage(new ChatMessage('test'), 'slack', $this->requestsApproveChannelId, '1234567890.123456'));
+    $this->slackNotificationRepository
+        ->expects('save')
+        ->once()
+        ->andThrow($exception);
+
+    expect(function () use ($leaveRequestDTO): void {
+        $this->handler->handle($leaveRequestDTO);
+    })
+        ->toThrow(SlackNotificationPersistenceException::class, $exception->getMessage());
 });

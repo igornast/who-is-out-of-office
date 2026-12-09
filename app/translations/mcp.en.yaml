@@ -1,0 +1,43 @@
+mcp:
+    server:
+        title: "Who's OOO"
+        description: "Staff leave planner. Lets you view your leave and submit or withdraw leave requests."
+        instructions: |
+            Who's OOO is a staff leave planner. Use this server for the signed-in user's own leave: remaining days, past and planned requests, requesting time off and withdrawing a request. It cannot see or change another person's leave, and it cannot approve or reject requests.
+            To request leave: call list_leave_types to get the leave type id, call list_leave_requests to check for pending or approved requests on the same dates (the server does not reject overlaps), and call get_leave_balance if the leave type affects the balance. Confirm the leave type and dates with the user, then call submit_leave_request.
+            To withdraw: call list_leave_requests to find the request id, confirm with the user which request it is, then call withdraw_leave_request.
+            There is no edit tool. To change dates or type, withdraw the request and submit a new one.
+            If a submit call fails without a clear reason, check list_leave_requests before trying again, so the same leave is not requested twice.
+            Dates are calendar dates in YYYY-MM-DD format. Leave is requested in whole days.
+    tool:
+        list_leave_requests:
+            title: "List my leave requests"
+            description: "Returns the signed-in user's own leave requests, past and future, optionally filtered by status. Use it to see planned or past leave, to check for overlapping dates before submitting, and to find the id needed to withdraw a request. Each item has id, leaveType (id and name), status, startDate, endDate and workDays. Results are not sorted or paged. It does not show other people's leave. Requires the leave:read scope."
+            input:
+                status: "Only return requests with one of these statuses. Omit it, or pass an empty list, to return all. pending: waiting for a decision. approved: accepted. rejected: declined. cancelled: cancelled while pending. withdrawn: taken back by the user."
+        get_leave_balance:
+            title: "Get my leave balance"
+            description: "Returns the signed-in user's leave balance: currentBalanceDays (days left), annualAllowanceDays (yearly allowance) and balanceResetDate (when the balance is next reset). Days for submitted requests of balance-affecting types are already subtracted, including pending ones, so do not subtract them again. Use it when the user asks how many days they have, or before requesting leave that affects the balance. Requires the leave:read scope."
+        list_leave_types:
+            title: "List leave types"
+            description: "Returns the leave types that can be requested, each with id, name and affectsBalance. Call it before submit_leave_request to get the leaveTypeId; match the user's wording to a name and ask if more than one fits. When affectsBalance is true, the working days are deducted from the leave balance and the notice, maximum length and balance rules apply. Requires the leave:read scope."
+        submit_leave_request:
+            title: "Submit a leave request"
+            description: "Creates a leave request for the signed-in user with status pending, and notifies approvers. This is a real request, so confirm the leave type and dates with the user first. For leave types with affectsBalance true, the working days are deducted from the balance immediately; the request is rejected if it starts too soon, is too long, contains no working days or exceeds the balance. Working days follow the user's work schedule and public holidays. Overlapping requests are not rejected, and calling this twice creates two requests. It may later be approved automatically if the company has enabled that. Returns id, leaveType, status, startDate, endDate and workDays. Requires the leave:write scope."
+            input:
+                leaveTypeId: "UUID of the leave type, taken from the id field returned by list_leave_types."
+                startDate: "First day of leave, in YYYY-MM-DD format. Must be between 1 January of last year and 31 December of next year."
+                endDate: "Last day of leave, inclusive, in YYYY-MM-DD format. Use the same value as startDate for a single day. Must not be before startDate and must fall in the same date range."
+        withdraw_leave_request:
+            title: "Withdraw a leave request"
+            description: "Withdraws one of the signed-in user's own requests that is pending or approved, and emails their manager if they have one. Deducted days are returned to the balance. This also works on approved leave, including dates already past, and it cannot be undone, so confirm the exact request with the user first. Rejected, cancelled and already withdrawn requests cannot be withdrawn. Returns the request with status withdrawn. Requires the leave:write scope."
+            input:
+                leaveRequestId: "UUID of the request, taken from the id field returned by list_leave_requests or submit_leave_request."
+    error:
+        forbidden: "You are not allowed to use this tool. Ask the user to reconnect this server and grant the required access, or to contact an administrator if the problem continues."
+        invalid_id: "The identifier is not a valid UUID. Use an id returned by list_leave_types or list_leave_requests."
+        invalid_date: "Dates must use the YYYY-MM-DD format and fall between %from% and %to%. Correct startDate and endDate and try again."
+        invalid_status: 'Unknown status "%status%". Use one of: %statuses%.'
+        leave_request_not_found: "No leave request with this id belongs to you. Call list_leave_requests to get the current ids."
+        not_withdrawable: "Only pending or approved requests can be withdrawn. Call list_leave_requests to check the status."
+        status_changed: "The request changed status while it was being withdrawn. Call list_leave_requests to see its current status before trying again."

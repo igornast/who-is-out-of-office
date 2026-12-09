@@ -10,4 +10,5 @@ enum BalanceLedgerSourceEnum: string
     case Slack = 'slack';
     case Scheduler = 'scheduler';
     case Migration = 'migration';
+    case Mcp = 'mcp';
 }

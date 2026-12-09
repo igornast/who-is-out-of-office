@@ -38,6 +38,8 @@ class AppSettingsDTO
         #[Assert\NotBlank]
         #[Assert\Length(max: 120)]
         public string $organizationName,
+        #[Assert\NotNull]
+        public bool $mcpEnabled = false,
         #[Assert\NotBlank]
         #[Assert\Regex(pattern: self::WEEKLY_DIGEST_TIME_PATTERN, message: 'crud.app_settings.field.weekly_digest_time_invalid')]
         public string $weeklyDigestTime = self::DEFAULT_WEEKLY_DIGEST_TIME,
@@ -58,6 +60,7 @@ class AppSettingsDTO
             minNoticeDays: self::getNestedValue($data, AppSettingsEnum::MIN_NOTICE_DAYS, 0),
             maxConsecutiveDays: self::getNestedValue($data, AppSettingsEnum::MAX_CONSECUTIVE_DAYS, 0),
             skipWeekendHolidays: self::getNestedValue($data, AppSettingsEnum::SKIP_WEEKEND_HOLIDAYS, false),
+            mcpEnabled: self::getNestedValue($data, AppSettingsEnum::MCP_ENABLED, false),
             slackStatusSyncEnabled: self::getNestedValue($data, AppSettingsEnum::SLACK_STATUS_SYNC_ENABLED, false),
             organizationName: self::getNestedValue($data, AppSettingsEnum::ORGANIZATION_NAME, ''),
             weeklyDigestTime: self::getNestedValue($data, AppSettingsEnum::WEEKLY_DIGEST_TIME, self::DEFAULT_WEEKLY_DIGEST_TIME),
@@ -77,6 +80,7 @@ class AppSettingsDTO
         self::setNestedValue($result, AppSettingsEnum::MIN_NOTICE_DAYS, $this->minNoticeDays);
         self::setNestedValue($result, AppSettingsEnum::MAX_CONSECUTIVE_DAYS, $this->maxConsecutiveDays);
         self::setNestedValue($result, AppSettingsEnum::SKIP_WEEKEND_HOLIDAYS, $this->skipWeekendHolidays);
+        self::setNestedValue($result, AppSettingsEnum::MCP_ENABLED, $this->mcpEnabled);
         self::setNestedValue($result, AppSettingsEnum::SLACK_STATUS_SYNC_ENABLED, $this->slackStatusSyncEnabled);
         self::setNestedValue($result, AppSettingsEnum::ORGANIZATION_NAME, $this->organizationName);
         self::setNestedValue($result, AppSettingsEnum::WEEKLY_DIGEST_TIME, $this->weeklyDigestTime);

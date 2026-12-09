@@ -1,0 +1,102 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Module\OAuth\Service\RedirectUriValidator;
+
+it('validates redirect URI registration rules', function (string $uri, bool $allowed): void {
+    expect((new RedirectUriValidator())->isAcceptable($uri))->toBe($allowed);
+})->with([
+    ['https://claude.ai/api/mcp/auth_callback', true],
+    ['http://localhost:1234/callback', true],
+    ['http://127.0.0.1/callback', true],
+    ['http://[::1]:1234/callback', true],
+    ['http://localhost:abc/callback', false],
+    ['ftp://localhost/callback', false],
+    ['https://user:pass@example.com/callback', false],
+    ['https://example.com/callback#fragment', false],
+    ['/relative/callback', false],
+    ['http://example.com/cb', false],
+    ['https:///cb', false],
+    ['https:cb', false],
+    ['http://localhost.evil.test/cb', false],
+    ['http://127.0.0.1.evil.test/cb', false],
+    ['http://0.0.0.0/cb', false],
+    ['https://0.0.0.0/cb', false],
+    ['HTTP://LOCALHOST/cb', true],
+    ['https://example.com/cb?x=1', true],
+    ['javascript:alert(1)', false],
+    ['http://localhost:65536/cb', false],
+    ['https://attacker.test\\.claude.ai/cb', false],
+    ['https://attacker.test%2eclaude.ai/cb', false],
+    ['https://exa mple.com/cb', false],
+    ['https://example..com/cb', false],
+    ['http://localhost\\@evil.test/cb', false],
+    ['https://[example.com]/cb', false],
+    ['https://example].com/cb', false],
+    ['https://example.test:65536/cb', false],
+    ['https://example.test:0/cb', false],
+    ["https://example.test\n/cb", false],
+    ["https://example.test:443\n/cb", false],
+]);
+it('matches registered redirects exactly except for loopback ports', function (string $requested, array $registered, bool $matches): void {
+    expect((new RedirectUriValidator())->matches($requested, $registered))->toBe($matches);
+})->with([
+    ['http://127.0.0.1:5000/cb', ['http://127.0.0.1:33418/cb'], true],
+    ['http://[::1]:1/cb', ['http://[::1]:9/cb'], true],
+    ['http://localhost:9/cb', ['http://localhost:5000/cb'], true],
+    ['http://127.0.0.1:5000/other', ['http://127.0.0.1:33418/cb'], false],
+    ['https://claude.ai:8443/api/mcp/auth_callback', ['https://claude.ai/api/mcp/auth_callback'], false],
+    ['https://claude.ai/cb?x=2', ['https://claude.ai/cb?x=1'], false],
+    ['http://evil.test\\@localhost:5/cb', ['http://localhost:9/cb'], false],
+    ['http://[localhost]:5/cb', ['http://localhost:9/cb'], false],
+    ['http://localhost]:5/cb', ['http://localhost:9/cb'], false],
+    ['http://localhost:5/cb#x', ['http://localhost:9/cb'], false],
+    ['https://localhost:5/cb', ['http://localhost:9/cb'], false],
+    ['http://LOCALHOST:5/cb', ['http://localhost:9/cb'], false],
+    ['https://EXAMPLE.TEST/cb', ['https://example.test/cb'], false],
+    ['https://example.test/CB', ['https://example.test/cb'], false],
+    ['not a url', ['https://example.test/cb'], false],
+    ['http://', ['https://example.test/cb'], false],
+    ['https://example.test/cb', ['https://[invalid]/cb'], false],
+    ['https://example.test/cb', ['not a url', 'https://example.test/cb'], true],
+    ['https://example.test/cb', ['https://example.test:abc/cb', 'https://example.test/cb'], true],
+    ['https://example.test/cb', ['https://[invalid]/cb', 'https://example.test/cb'], true],
+    ['https://client.example:443/cb', ['https://client.example/cb'], false],
+    ['https://client.example/cb', ['https://client.example:443/cb'], false],
+    ['http://localhost:53682/callback', ['http://localhost/callback'], true],
+    ['http://localhost:1/callback', ['http://localhost/callback'], true],
+    ['http://localhost:65535/callback', ['http://localhost/callback'], true],
+    ['http://127.0.0.1:49152/callback', ['http://127.0.0.1/callback'], true],
+    ['http://localhost/callback', ['http://localhost:5000/callback'], true],
+    ['http://localhost:0/callback', ['http://localhost/callback'], false],
+    ['http://localhost:65536/callback', ['http://localhost/callback'], false],
+    ['http://localhost:080/callback', ['http://localhost/callback'], false],
+    ['http://localhost:/callback', ['http://localhost/callback'], false],
+    ['http://localhost:12ab/callback', ['http://localhost/callback'], false],
+    ['http://LOCALHOST:5000/callback', ['http://localhost/callback'], false],
+    ['http://localhost:5000/Callback', ['http://localhost/callback'], false],
+    ['http://localhost:5000/callback?x=1', ['http://localhost/callback'], false],
+    ['http://localhost:5000/callback?x=1', ['http://localhost/callback?x=1'], true],
+    ['http://localhost:5000/callback?x=2', ['http://localhost/callback?x=1'], false],
+    ['http://localhost:5000?x=1', ['http://localhost?x=1'], true],
+    ['http://localhost:5000?x=2', ['http://localhost?x=1'], false],
+    ['https://localhost:5000/callback', ['http://localhost/callback'], false],
+    ['http://localhost.:5000/callback', ['http://localhost/callback'], false],
+    ['http://[::1]:5000/cb', ['http://[::1]/cb'], true],
+]);
+
+it('identifies only valid loopback redirects', function (string $uri, bool $isLoopback): void {
+    expect((new RedirectUriValidator())->isLoopbackRedirect($uri))->toBe($isLoopback);
+})->with([
+    ['http://localhost:1/x', true],
+    ['http://127.0.0.1/x', true],
+    ['http://[::1]:5000/x', true],
+    ['https://client.example/x', false],
+    ['http://localhost:0/x', false],
+    ['http://localhost/cb?x=1', true],
+    ['http://localhost?x=1', true],
+    ['http://localhost:5000?x=1', true],
+    ['http://localhost/cb with-space?x=1', false],
+    ['http://[::2]/x', false],
+]);

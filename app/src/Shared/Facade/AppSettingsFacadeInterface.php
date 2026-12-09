@@ -21,6 +21,8 @@ interface AppSettingsFacadeInterface
 
     public function skipWeekendHolidays(): bool;
 
+    public function isMcpEnabled(): bool;
+
     public function isSlackStatusSyncEnabled(): bool;
 
     public function organizationName(): string;

@@ -156,6 +156,12 @@
                 <i data-lucide="user-circle"></i>
                 <span class="ooo-sidebar-label">{{ 'menu.items.profile'|trans(domain: 'admin') }}</span>
             </a>
+            <a class="ooo-sidebar-item {{ _current_route == 'app_settings_connected_apps' ? 'active' }}"
+               href="{{ path('app_settings_connected_apps') }}"
+               title="{{ 'menu.items.connected_apps'|trans(domain: 'admin') }}">
+                <i data-lucide="bot"></i>
+                <span class="ooo-sidebar-label">{{ 'menu.items.connected_apps'|trans(domain: 'admin') }}</span>
+            </a>
             <a class="ooo-sidebar-item {{ _current_route == 'app_settings_appearance' ? 'active' }}"
                href="{{ path('app_settings_appearance') }}"
                title="{{ 'menu.items.appearance'|trans(domain: 'admin') }}">

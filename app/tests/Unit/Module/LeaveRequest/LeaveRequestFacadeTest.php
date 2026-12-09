@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 use App\Module\LeaveRequest\LeaveRequestFacade;
 use App\Module\LeaveRequest\UseCase\Command\RemoveLeaveRequestCommandHandler;
-use App\Module\LeaveRequest\UseCase\Command\SaveLeaveRequestCommandHandler;
+use App\Module\LeaveRequest\UseCase\Command\SubmitLeaveRequestCommandHandler;
 use App\Module\LeaveRequest\UseCase\Command\UpdateLeaveRequestWithBalanceCommandHandler;
+use App\Module\LeaveRequest\UseCase\Command\WithdrawLeaveRequestCommandHandler;
 use App\Module\LeaveRequest\UseCase\Query\CalculateWorkDaysQueryHandler;
+use App\Module\LeaveRequest\UseCase\Query\CheckLeaveRequestSubmissionQueryHandler;
 use App\Module\LeaveRequest\UseCase\Query\CountAbsencesThisWeekQueryHandler;
 use App\Module\LeaveRequest\UseCase\Query\CountAllPendingRequestsQueryHandler;
 use App\Module\LeaveRequest\UseCase\Query\CountAllRequestsQueryHandler;
@@ -31,11 +33,12 @@ use App\Module\LeaveRequest\UseCase\Query\GetUpcomingLeaveRequestsQueryHandler;
 use App\Shared\Enum\LeaveRequestStatusEnum;
 use App\Shared\Enum\BalanceLedgerSourceEnum;
 use App\Tests\_fixtures\Shared\DTO\Dashboard\DashboardStatsDTOFixture;
-use App\Shared\Handler\LeaveRequest\Command\SaveLeaveRequestCommand;
+use App\Shared\DTO\LeaveRequest\LeaveRequestSubmissionCheckDTO;
+use App\Shared\Handler\LeaveRequest\Command\SubmitLeaveRequestCommand;
+use App\Shared\Handler\LeaveRequest\Command\WithdrawLeaveRequestCommand;
 use App\Shared\Handler\LeaveRequest\Query\CalculateWorkdaysQuery;
 use App\Tests\_fixtures\Shared\DTO\LeaveRequest\LeaveRequestDTOFixture;
 use App\Tests\_fixtures\Shared\DTO\LeaveRequest\LeaveRequestTypeDTOFixture;
-use App\Tests\_fixtures\Shared\DTO\UserDTOFixture;
 
 beforeEach(function (): void {
     $this->calculateWorkDaysHandler = mock(CalculateWorkDaysQueryHandler::class);
@@ -43,7 +46,8 @@ beforeEach(function (): void {
     $this->getLeaveRequestHandler = mock(GetLeaveRequestQueryHandler::class);
     $this->getLeaveTypeHandler = mock(GetLeaveTypeQueryHandler::class);
     $this->getUpcomingLeaveRequestsHandler = mock(GetUpcomingLeaveRequestsQueryHandler::class);
-    $this->saveLeaveRequestCommandHandler = mock(SaveLeaveRequestCommandHandler::class);
+    $this->checkLeaveRequestSubmissionHandler = mock(CheckLeaveRequestSubmissionQueryHandler::class);
+    $this->submitLeaveRequestCommandHandler = mock(SubmitLeaveRequestCommandHandler::class);
     $this->getLeaveRequestForDatesHandler = mock(GetLeaveRequestsForDatesQueryHandler::class);
     $this->getLeaveRequestForDatesGroupedByUserIdHandler = mock(GetLeaveRequestsForDatesGroupedByUserIdQueryHandler::class);
     $this->removeRequestHandler = mock(RemoveLeaveRequestCommandHandler::class);
@@ -58,6 +62,7 @@ beforeEach(function (): void {
     $this->getRecentLeaveRequestsHandler = mock(GetRecentLeaveRequestsQueryHandler::class);
     $this->countAllRequestsHandler = mock(CountAllRequestsQueryHandler::class);
     $this->updateLeaveRequestWithBalanceHandler = mock(UpdateLeaveRequestWithBalanceCommandHandler::class);
+    $this->withdrawLeaveRequestCommandHandler = mock(WithdrawLeaveRequestCommandHandler::class);
     $this->getAllLeaveTypesHandler = mock(GetAllLeaveTypesQueryHandler::class);
     $this->findApprovedActiveNotSyncedHandler = mock(FindApprovedActiveNotSyncedQueryHandler::class);
     $this->findSyncedNeedingClearHandler = mock(FindSyncedNeedingClearQueryHandler::class);
@@ -70,7 +75,9 @@ beforeEach(function (): void {
         getLeaveRequestHandler: $this->getLeaveRequestHandler,
         getLeaveTypeHandler: $this->getLeaveTypeHandler,
         getUpcomingLeaveRequestsHandler: $this->getUpcomingLeaveRequestsHandler,
-        saveLeaveRequestCommandHandler: $this->saveLeaveRequestCommandHandler,
+        checkLeaveRequestSubmissionHandler: $this->checkLeaveRequestSubmissionHandler,
+        submitLeaveRequestCommandHandler: $this->submitLeaveRequestCommandHandler,
+        withdrawLeaveRequestCommandHandler: $this->withdrawLeaveRequestCommandHandler,
         getLeaveRequestForDatesHandler: $this->getLeaveRequestForDatesHandler,
         getLeaveRequestForDatesGroupedByUserIdHandler: $this->getLeaveRequestForDatesGroupedByUserIdHandler,
         removeRequestHandler: $this->removeRequestHandler,
@@ -91,6 +98,14 @@ beforeEach(function (): void {
         markExternalStatusSyncedHandler: $this->markExternalStatusSyncedHandler,
         forUsersBetweenHandler: $this->forUsersBetweenHandler,
     );
+});
+
+it('delegates withdraw to handler', function (): void {
+    $command = new WithdrawLeaveRequestCommand('leave-request-id', 'actor-id');
+    $expected = LeaveRequestDTOFixture::create();
+    $this->withdrawLeaveRequestCommandHandler->expects('handle')->once()->with($command)->andReturn($expected);
+
+    expect($this->facade->withdraw($command))->toBe($expected);
 });
 
 it('delegates calculateWorkDays to handler', function () {
@@ -203,35 +218,43 @@ it('does not apply or restore an already completed transition', function () {
     expect($this->facade->updateAndRestoreBalanceIfNeeded($dto))->toBeFalse();
 });
 
-it('calculates work days and saves leave request', function () {
-    $userDTO = UserDTOFixture::create([
-        'workingDays' => [1, 2, 3, 4, 5],
-        'calendarCountryCode' => 'DE',
-    ]);
+it('delegates submission checks to the handler', function () {
     $leaveTypeDTO = LeaveRequestTypeDTOFixture::create();
 
-    $command = new SaveLeaveRequestCommand(
-        leaveRequestTypeDTO: $leaveTypeDTO,
+    $command = new SubmitLeaveRequestCommand(
+        userId: 'user-1',
+        leaveTypeId: $leaveTypeDTO->id->toString(),
         startDate: new DateTimeImmutable('2025-03-01'),
         endDate: new DateTimeImmutable('2025-03-10'),
-        userDTO: $userDTO,
     );
+    $expected = new LeaveRequestSubmissionCheckDTO(7, 10, true);
 
-    $this->calculateWorkDaysHandler
+    $this->checkLeaveRequestSubmissionHandler
         ->expects('handle')
         ->once()
-        ->withArgs(fn (CalculateWorkdaysQuery $q) => '2025-03-01' === $q->startDate->format('Y-m-d')
-            && '2025-03-10' === $q->endDate->format('Y-m-d')
-            && $q->userWorkingDays === [1, 2, 3, 4, 5]
-            && 'DE' === $q->holidayCalendarCountryCode)
-        ->andReturn(7);
+        ->with($command)
+        ->andReturn($expected);
 
-    $this->saveLeaveRequestCommandHandler
+    expect($this->facade->checkSubmission($command))->toBe($expected);
+});
+
+it('delegates submission to the handler', function () {
+    $leaveTypeDTO = LeaveRequestTypeDTOFixture::create();
+    $command = new SubmitLeaveRequestCommand(
+        userId: 'user-1',
+        leaveTypeId: $leaveTypeDTO->id->toString(),
+        startDate: new DateTimeImmutable('2025-03-01'),
+        endDate: new DateTimeImmutable('2025-03-10'),
+    );
+    $expected = LeaveRequestDTOFixture::create();
+
+    $this->submitLeaveRequestCommandHandler
         ->expects('handle')
         ->once()
-        ->with($command, 7);
+        ->with($command)
+        ->andReturn($expected);
 
-    $this->facade->save($command);
+    expect($this->facade->submit($command))->toBe($expected);
 });
 
 it('delegates remove to handler', function () {

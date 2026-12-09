@@ -6,6 +6,7 @@ namespace App\Shared\Handler\LeaveRequest\Command;
 
 use App\Shared\DTO\LeaveRequest\LeaveRequestTypeDTO;
 use App\Shared\DTO\UserDTO;
+use App\Shared\Enum\BalanceLedgerSourceEnum;
 
 final readonly class SaveLeaveRequestCommand
 {
@@ -14,6 +15,7 @@ final readonly class SaveLeaveRequestCommand
         public \DateTimeImmutable $startDate,
         public \DateTimeImmutable $endDate,
         public UserDTO $userDTO,
+        public BalanceLedgerSourceEnum $source = BalanceLedgerSourceEnum::App,
     ) {
     }
 }
