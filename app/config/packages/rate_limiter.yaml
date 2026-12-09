@@ -4,3 +4,23 @@ framework:
             policy: fixed_window
             limit: 5
             interval: '15 minutes'
+        oauth_authorize_decision:
+            policy: fixed_window
+            limit: 30
+            interval: '15 minutes'
+        oauth_token:
+            policy: sliding_window
+            limit: 60
+            interval: '1 minute'
+        oauth_revoke:
+            policy: sliding_window
+            limit: 60
+            interval: '1 minute'
+        oauth_client_metadata_fetch:
+            policy: sliding_window
+            limit: 10
+            interval: '10 minutes'
+        mcp_request:
+            policy: sliding_window
+            limit: 120
+            interval: '1 minute'

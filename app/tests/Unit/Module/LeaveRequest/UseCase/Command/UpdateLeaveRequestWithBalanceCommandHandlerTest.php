@@ -7,6 +7,7 @@ use App\Module\LeaveRequest\UseCase\Command\UpdateLeaveRequestCommandHandler;
 use App\Module\LeaveRequest\UseCase\Command\UpdateLeaveRequestWithBalanceCommandHandler;
 use App\Shared\Enum\BalanceLedgerEntryTypeEnum;
 use App\Shared\Enum\LeaveRequestStatusEnum;
+use App\Shared\Exception\LeaveRequestNotFoundException;
 use App\Shared\Facade\UserFacadeInterface;
 use App\Shared\Handler\User\Command\RecordBalanceChangeCommand;
 use App\Tests\_fixtures\Shared\DTO\LeaveRequest\LeaveRequestDTOFixture;
@@ -91,5 +92,5 @@ it('throws when the request is missing', function (): void {
     $this->leaveRequestRepository->expects('isTransactionActive')->once()->andReturn(true);
     $this->leaveRequestRepository->expects('findByIdForUpdate')->once()->andReturn(null);
 
-    expect(fn () => $this->handler->handle($requested))->toThrow(DomainException::class);
+    expect(fn () => $this->handler->handle($requested))->toThrow(LeaveRequestNotFoundException::class);
 });

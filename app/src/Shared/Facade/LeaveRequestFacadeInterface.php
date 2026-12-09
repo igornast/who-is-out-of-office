@@ -8,10 +8,12 @@ use App\Shared\DTO\Dashboard\DailyAbsenceSummaryDTO;
 use App\Shared\DTO\Dashboard\DashboardStatsDTO;
 use App\Shared\DTO\Dashboard\LeaveBalanceDTO;
 use App\Shared\DTO\LeaveRequest\LeaveRequestDTO;
+use App\Shared\DTO\LeaveRequest\LeaveRequestSubmissionCheckDTO;
 use App\Shared\DTO\LeaveRequest\LeaveRequestTypeDTO;
 use App\Shared\Enum\LeaveRequestStatusEnum;
 use App\Shared\Enum\BalanceLedgerSourceEnum;
-use App\Shared\Handler\LeaveRequest\Command\SaveLeaveRequestCommand;
+use App\Shared\Handler\LeaveRequest\Command\SubmitLeaveRequestCommand;
+use App\Shared\Handler\LeaveRequest\Command\WithdrawLeaveRequestCommand;
 use App\Shared\Handler\LeaveRequest\Query\CalculateWorkdaysQuery;
 
 interface LeaveRequestFacadeInterface
@@ -28,7 +30,11 @@ interface LeaveRequestFacadeInterface
         ?string $actorUserId = null,
     ): bool;
 
-    public function save(SaveLeaveRequestCommand $command): void;
+    public function checkSubmission(SubmitLeaveRequestCommand $command): LeaveRequestSubmissionCheckDTO;
+
+    public function submit(SubmitLeaveRequestCommand $command): LeaveRequestDTO;
+
+    public function withdraw(WithdrawLeaveRequestCommand $command): LeaveRequestDTO;
 
     /**
      * @param LeaveRequestStatusEnum[] $statuses

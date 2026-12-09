@@ -2,9 +2,7 @@
 
 declare(strict_types=1);
 
-use App\Infrastructure\Security\TotpSecretEncryptor;
 use OTPHP\TOTP;
-use Psr\Container\ContainerInterface;
 use Symfony\Component\Clock\NativeClock;
 
 const TWO_FACTOR_USER_EMAIL = 'kwame.mensah@whoisooo.app';
@@ -18,18 +16,6 @@ afterEach(function (): void {
             [TWO_FACTOR_USER_EMAIL],
         );
 });
-
-function enableTwoFactorFor(ContainerInterface $container, string $email, string $plainSecret): void
-{
-    $encrypted = $container->get(TotpSecretEncryptor::class)->encrypt($plainSecret);
-
-    $container->get('doctrine')
-        ->getConnection()
-        ->executeStatement(
-            'UPDATE user SET is_two_factor_enabled = 1, totp_secret = ? WHERE email = ?',
-            [$encrypted, $email],
-        );
-}
 
 function submitLoginForm($client): void
 {

@@ -10,6 +10,7 @@ use App\Module\Admin\DTO\UserProfileDTO;
 use App\Module\Admin\Listener\KeepProfileImageUnlessRemovedListener;
 use App\Shared\Enum\RoleEnum;
 use App\Shared\Facade\AppSettingsFacadeInterface;
+use App\Shared\Facade\OAuthFacadeInterface;
 use App\Shared\Facade\UserFacadeInterface;
 use App\Shared\Service\RoleTranslator;
 use Doctrine\ORM\EntityManagerInterface;
@@ -31,6 +32,7 @@ use EasyCorp\Bundle\EasyAdminBundle\Field\NumberField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
 use EasyCorp\Bundle\EasyAdminBundle\Filter\ChoiceFilter;
 use Ramsey\Uuid\Uuid;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\ExpressionLanguage\Expression;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\Form\FormEvents;
@@ -56,6 +58,8 @@ class UserCrudController extends AppAbstractCrudController
         private readonly AppSettingsFacadeInterface $appSettingsFacade,
         private readonly UserFacadeInterface $userFacade,
         private readonly TranslatorInterface $translator,
+        private readonly OAuthFacadeInterface $oauthFacade,
+        private readonly LoggerInterface $logger,
     ) {
     }
 
@@ -298,11 +302,20 @@ class UserCrudController extends AppAbstractCrudController
     {
         $this->ensureBaseRole($entityInstance);
 
-        if (isset($entityInstance->plainPassword)) {
+        $passwordWasSet = isset($entityInstance->plainPassword);
+        if ($passwordWasSet) {
             $entityInstance->password = $this->passwordHasher->hashPassword($entityInstance, $entityInstance->plainPassword);
         }
 
         parent::updateEntity($entityManager, $entityInstance);
+
+        if ($passwordWasSet) {
+            $count = $this->oauthFacade->revokeAllGrantsForUser($entityInstance->id->toString());
+            $this->logger->info(sprintf('[OAUTH][REVOKE]: Revoked %d grants after password change.', $count), [
+                'user_id' => $entityInstance->id->toString(),
+                'count' => $count,
+            ]);
+        }
     }
 
     private function ensureBaseRole(User $user): void

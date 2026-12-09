@@ -11,4 +11,10 @@ user:
 
 leave_request:
     validation:
+        unknown_leave_type: 'The selected leave type is not available.'
+        invalid_date_range: 'The leave end date must be on or after the start date.'
+        outside_date_window: 'Leave can only be requested between %from% and %to%.'
+        min_notice: 'Leave requests must be submitted at least %days% days in advance.'
+        max_consecutive_days: 'Leave requests cannot exceed %days% consecutive workdays.'
+        no_workdays: 'The selected range does not include any workdays.'
         insufficient_balance: 'Your leave balance is insufficient for this request.'

@@ -283,6 +283,19 @@ card under Settings → Integrations. That turns the feature off for everyone at
 admin's token stops working (say, the person who authorized it was removed from Slack), the app
 notices and turns the feature off by itself.
 
+## MCP and AI clients
+
+Who's OOO exposes a `/mcp` endpoint that AI clients such as Claude Code and Codex can use to read
+the signed-in user's balance and leave, submit a request, or withdraw one. OAuth handles sign-in
+and access to the user's own requests.
+
+MCP is disabled until an administrator enables it in App Settings. After that, users can open
+Connected apps and copy the command for their client. The
+[MCP module README](app/src/Module/Mcp/README.md),
+[OAuth module README](app/src/Module/OAuth/README.md), and the production guide's [Connecting MCP
+clients](docs/production-deployment.md#connecting-mcp-clients) section explain the setup, including
+[static OAuth clients](docs/production-deployment.md#static-oauth-clients).
+
 ## Contributing
 
 Contributions are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) covers setup, coding standards

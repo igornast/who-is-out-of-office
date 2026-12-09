@@ -8,9 +8,11 @@ use App\Infrastructure\Doctrine\Entity\User;
 use App\Module\Admin\Controller\UserCrudController;
 use App\Shared\Enum\BalanceLedgerEntryTypeEnum;
 use App\Shared\Facade\AppSettingsFacadeInterface;
+use App\Shared\Facade\OAuthFacadeInterface;
 use App\Shared\Facade\UserFacadeInterface;
 use App\Shared\Service\RoleTranslator;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Log\LoggerInterface;
 use Ramsey\Uuid\Uuid;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
@@ -84,6 +86,8 @@ it('rolls back the real user insert when initial period creation fails', functio
         appSettingsFacade: mock(AppSettingsFacadeInterface::class),
         userFacade: $userFacade,
         translator: mock(TranslatorInterface::class),
+        oauthFacade: mock(OAuthFacadeInterface::class),
+        logger: mock(LoggerInterface::class),
     );
     $user = createInitialPeriodTestUser();
 

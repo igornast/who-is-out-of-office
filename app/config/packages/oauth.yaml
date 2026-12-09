@@ -1,0 +1,11 @@
+parameters:
+    oauth.static_clients: []
+
+when@test:
+    parameters:
+        oauth.static_clients:
+            - client_id: whoisooo-test-client
+              client_name: Test MCP client
+              redirect_uris:
+                  - https://client.example/callback
+                  - http://localhost:5000/callback

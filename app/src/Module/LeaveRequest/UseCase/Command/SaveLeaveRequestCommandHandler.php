@@ -8,7 +8,6 @@ use App\Module\LeaveRequest\Event\LeaveRequestSavedEvent;
 use App\Module\LeaveRequest\Repository\LeaveRequestRepositoryInterface;
 use App\Shared\DTO\LeaveRequest\LeaveRequestDTO;
 use App\Shared\Enum\BalanceLedgerEntryTypeEnum;
-use App\Shared\Enum\BalanceLedgerSourceEnum;
 use App\Shared\Enum\LeaveRequestStatusEnum;
 use App\Shared\Facade\UserFacadeInterface;
 use App\Shared\Handler\LeaveRequest\Command\SaveLeaveRequestCommand;
@@ -25,7 +24,7 @@ class SaveLeaveRequestCommandHandler
     ) {
     }
 
-    public function handle(SaveLeaveRequestCommand $command, int $workDaysNumber): void
+    public function handle(SaveLeaveRequestCommand $command, int $workDaysNumber): LeaveRequestDTO
     {
         $userDTO = $command->userDTO;
 
@@ -52,7 +51,7 @@ class SaveLeaveRequestCommandHandler
                     userId: $userDTO->id,
                     delta: -$workDaysNumber,
                     type: BalanceLedgerEntryTypeEnum::Usage,
-                    source: BalanceLedgerSourceEnum::App,
+                    source: $command->source,
                     actorUserId: $userDTO->id,
                     leaveRequestId: $leaveRequestDTO->id->toString(),
                 ));
@@ -71,5 +70,7 @@ class SaveLeaveRequestCommandHandler
         }
 
         $this->dispatcher->dispatch(new LeaveRequestSavedEvent($leaveRequestDTO));
+
+        return $leaveRequestDTO;
     }
 }

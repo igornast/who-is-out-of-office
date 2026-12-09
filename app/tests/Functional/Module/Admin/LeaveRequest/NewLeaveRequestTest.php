@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Infrastructure\Doctrine\Entity\LeaveRequest;
 use App\Infrastructure\Doctrine\Entity\LeaveRequestType;
 use App\Infrastructure\Doctrine\Entity\User;
+use App\Shared\Facade\SlackFacadeInterface;
 use App\Shared\Facade\UserFacadeInterface;
 use Doctrine\ORM\Event\PrePersistEventArgs;
 use Doctrine\ORM\Events;
@@ -71,6 +72,66 @@ it('calculates workdays and submit a new request', function (): void {
     expect($successMessage)->toContain('The leave request has been created.');
 
     expect($client->getCurrentURL())->toContain('/app/dashboard/leave-request');
+});
+
+it('saves a leave request when the slack notification fails', function (): void {
+    $client = static::createClient();
+    $client->disableReboot();
+    $container = static::getContainer();
+    $slackFacade = mock(SlackFacadeInterface::class);
+    $slackFacade
+        ->expects('notifyOnNewLeaveRequest')
+        ->once()
+        ->andThrow(new RuntimeException('Slack transport failed.'));
+    $container->set(SlackFacadeInterface::class, $slackFacade);
+
+    $entityManager = $container->get('doctrine')->getManager();
+    $user = $entityManager->getRepository(User::class)->findOneBy(['email' => 'user@whoisooo.app']);
+    $leaveType = $entityManager->getRepository(LeaveRequestType::class)->findOneBy(['name' => 'Vacation']);
+    $requestCountBefore = $entityManager->getRepository(LeaveRequest::class)->count([]);
+
+    $client->loginUser($user);
+    $crawler = $client->request('GET', '/app/dashboard/leave-requests/new');
+    $date = new DateTimeImmutable('next Monday');
+    $form = $crawler->selectButton('submit-btn')->form();
+    $form['new_leave_request_form[leaveType]'] = $leaveType->id->toString();
+    $form['new_leave_request_form[dateRange]'] = sprintf('%s to %s', $date->format('Y-m-d'), $date->format('Y-m-d'));
+    $client->submit($form);
+
+    expect($client->getResponse()->isRedirect())->toBeTrue()
+        ->and($entityManager->getRepository(LeaveRequest::class)->count([]))->toBe($requestCountBefore + 1);
+
+    $client->followRedirect();
+
+    expect($client->getResponse()->getStatusCode())->toBe(200);
+});
+
+it('saves a leave request when slack has an empty DSN', function (): void {
+    withEnvOverride('SLACK_DSN', '', function (): void {
+        static::ensureKernelShutdown();
+        $client = static::createClient();
+        $client->disableReboot();
+        $container = static::getContainer();
+        $entityManager = $container->get('doctrine')->getManager();
+        $user = $entityManager->getRepository(User::class)->findOneBy(['email' => 'user@whoisooo.app']);
+        $leaveType = $entityManager->getRepository(LeaveRequestType::class)->findOneBy(['name' => 'Vacation']);
+        $requestCountBefore = $entityManager->getRepository(LeaveRequest::class)->count([]);
+
+        $client->loginUser($user);
+        $crawler = $client->request('GET', '/app/dashboard/leave-requests/new');
+        $date = new DateTimeImmutable('next Monday');
+        $form = $crawler->selectButton('submit-btn')->form();
+        $form['new_leave_request_form[leaveType]'] = $leaveType->id->toString();
+        $form['new_leave_request_form[dateRange]'] = sprintf('%s to %s', $date->format('Y-m-d'), $date->format('Y-m-d'));
+        $client->submit($form);
+
+        expect($client->getResponse()->isRedirect())->toBeTrue()
+            ->and($entityManager->getRepository(LeaveRequest::class)->count([]))->toBe($requestCountBefore + 1);
+
+        $client->followRedirect();
+
+        expect($client->getResponse()->getStatusCode())->toBe(200);
+    });
 });
 
 it('shows a translated error when the locked balance became insufficient after validation', function (): void {

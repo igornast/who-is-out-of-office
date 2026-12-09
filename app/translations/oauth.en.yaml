@@ -1,0 +1,44 @@
+brand: "Who's OOO"
+consent:
+    title: 'Authorize application'
+    heading: 'Connect an application'
+    intro: 'This application is asking to connect to your account at %organization_name%.'
+    account: 'Signed in as'
+    client: 'Application'
+    unverified: '(unverified name)'
+    published_by: 'Published by %host%'
+    static_client: '(added by your administrator)'
+    loopback_notice: 'Access will be sent to an application on this computer. Continue only if you started this connection yourself.'
+    redirect_host: 'Redirect host'
+    scopes: 'This application will be able to:'
+    deny: 'Deny'
+    allow: 'Allow'
+scope:
+    'leave:read': 'Read your leave requests, balance and leave types'
+    'leave:write': 'Submit and withdraw your leave requests'
+oauth:
+    error:
+        invalid_request:
+            title: 'Invalid authorization request'
+            text: 'The application sent an invalid authorization request.'
+        invalid_client:
+            title: 'Unknown application'
+            text: 'This service could not identify the application. Its client ID is unknown or its metadata is invalid.'
+        temporarily_unavailable:
+            title: 'Application details unavailable'
+            text: "The application's details could not be loaded. Please try again in a few minutes."
+        invalid_redirect_uri:
+            title: 'Invalid redirect address'
+            text: 'The application redirect address is not registered.'
+        server_error:
+            title: 'Authorization unavailable'
+            text: 'Authorization is temporarily unavailable. Please try again later.'
+        invalid_scope:
+            title: 'Invalid permissions'
+            text: 'The application requested permissions that are not available.'
+        invalid_target:
+            title: 'Invalid resource'
+            text: 'The application requested an unsupported resource.'
+        rate_limited:
+            title: 'Too many authorization decisions'
+            text: 'Please wait before making another authorization decision.'

@@ -44,13 +44,14 @@ it('adds all expected fields with correct types', function (): void {
     $formType->configureOptions($resolver);
     $formType->buildForm($builder, $resolver->resolve());
 
-    expect($fields)->toHaveCount(11)
+    expect($fields)->toHaveCount(12)
         ->and($fields['autoApprove']['type'])->toBe(CheckboxType::class)
         ->and($fields['autoApproveDelay']['type'])->toBe(IntegerType::class)
         ->and($fields['defaultAnnualAllowance']['type'])->toBe(IntegerType::class)
         ->and($fields['minNoticeDays']['type'])->toBe(IntegerType::class)
         ->and($fields['maxConsecutiveDays']['type'])->toBe(IntegerType::class)
         ->and($fields['skipWeekendHolidays']['type'])->toBe(CheckboxType::class)
+        ->and($fields['mcpEnabled']['type'])->toBe(CheckboxType::class)
         ->and($fields['slackStatusSyncEnabled']['type'])->toBe(CheckboxType::class)
         ->and($fields['organizationName']['type'])->toBe(TextType::class)
         ->and($fields['weeklyDigestDay']['type'])->toBe(EnumType::class)
@@ -77,6 +78,7 @@ it('checkbox fields are not required', function (): void {
 
     expect($fields['autoApprove']['required'])->toBeFalse()
         ->and($fields['skipWeekendHolidays']['required'])->toBeFalse()
+        ->and($fields['mcpEnabled']['required'])->toBeFalse()
         ->and($fields['slackStatusSyncEnabled']['required'])->toBeFalse();
 });
 
@@ -169,6 +171,7 @@ it('keeps stored Slack settings when a Slack-disabled form is submitted', functi
     ]);
 
     expect($form->has('slackStatusSyncEnabled'))->toBeFalse()
+        ->and($form->has('mcpEnabled'))->toBeTrue()
         ->and($settings->skipWeekendHolidays)->toBeTrue()
         ->and($settings->slackStatusSyncEnabled)->toBeTrue()
         ->and($settings->weeklyDigestDay)->toBe(WeeklyDigestDayEnum::Wednesday)

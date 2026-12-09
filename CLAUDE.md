@@ -203,12 +203,15 @@ app/src/
 │   ├── Doctrine/         # Entities, Repositories, XML Mappings
 │   ├── Email/            # Email notifications (async via Messenger)
 │   ├── Ical/             # iCalendar export functionality
+│   ├── OAuth/            # CIMD fetching and public client-network policy
 │   ├── Slack/            # Slack notification and webhook handling
 │   └── Traits/           # Reusable traits (e.g., TimestampableTrait)
 ├── Module/               # Business logic organized by domain
 │   ├── Admin/           # Admin panel (EasyAdmin controllers, forms, templates)
 │   ├── Holiday/         # Public holiday management
 │   ├── LeaveRequest/    # Leave request business logic
+│   ├── Mcp/             # MCP endpoint, tools, and bearer authentication
+│   ├── OAuth/           # OAuth authorization server and consent flow
 │   ├── Settings/        # Application settings management
 │   └── User/            # User management and profiles
 └── Shared/              # Cross-cutting concerns
@@ -313,6 +316,27 @@ The application uses Symfony events for cross-cutting concerns:
 - See [`Module/Settings/README.md`](app/src/Module/Settings/README.md) for available settings, adding new ones, and architecture details
 - In `docker-compose.prod.yml` the file lives on the shared `settings` volume (`APP_SETTINGS_FILE=/var/www/settings/app_setting.yaml`, set in compose so it overrides `app/.env.local`), mounted by `php` and `worker` so UI changes reach scheduled jobs and survive rebuilds. `docker/php/bin/seed-app-settings` (run by `start-fpm` and `start-worker`) copies the image defaults onto an empty volume and chowns the file to `www-data`; it never overwrites an existing file
 
+#### MCP and OAuth
+
+- The OAuth server uses PKCE S256. Clients come from the static registry (`oauth.static_clients` in `config/packages/oauth.yaml`) or Client ID Metadata Documents; Dynamic Client Registration (DCR) is not supported.
+- MCP tools take the user only from the bearer token.
+- Leave writes go only through `LeaveRequestFacadeInterface::submit()` and `withdraw()`.
+- Authorization codes, access tokens and refresh tokens are stored only as SHA-256 hashes.
+- `APP_BASE_URL` is the OAuth issuer and the allowed MCP host.
+
+See the [OAuth module README](app/src/Module/OAuth/README.md), [MCP module README](app/src/Module/Mcp/README.md) and [production deployment guide](docs/production-deployment.md#connecting-mcp-clients), including [static OAuth clients](docs/production-deployment.md#static-oauth-clients).
+
+Environment variables required:
+```
+APP_BASE_URL=https://leave.example.com  # public URL; invalid in prod makes OAuth/MCP return 503
+TRUSTED_PROXIES=                        # reverse proxy IPs/CIDRs
+TRUSTED_HOSTS=                          # optional allowed Host-header regex
+```
+
+The reverse proxy must pass `Authorization`, the public `Host`, and `Origin` unchanged.
+
+The OAuth namespace is configured as `@AppOAuth` and points to `src/Module/OAuth/template/`.
+
 #### Holiday Module
 - Public holiday calendar management
 - Integration with Date Nager API for importing holidays
@@ -334,7 +358,7 @@ The feed publisher at `whoisooo.app/api/feed.json` is a first-party source owned
 - `/app/whats-new` page renders blog / changelog / announcements grouped, marks-as-read on visit
 - Sidebar footer link to homepage uses UTM parameters (`utm_source=app&utm_medium=sidebar`)
 - All in-app reach into the module goes through `FeedFacadeInterface`
-- Custom (non-EasyAdmin CRUD) route `app_whats_new` is registered in `AdminContextForCustomRoutesSubscriber::CUSTOM_ROUTES` so the layout's EasyAdmin context loads correctly
+- Custom (non-EasyAdmin CRUD) route `app_whats_new` is listed in `AdminContextForCustomRoutesSubscriber::CUSTOM_ROUTES` so the layout's EasyAdmin context loads correctly
 
 Environment variables required:
 ```
@@ -347,7 +371,7 @@ Notes:
 - `FeedClient` swallows transport / decode errors and returns `[]` so a remote outage does not page the cron command. Existing cached items continue to serve.
 - `WHOISOOO_FEED_URL` MUST use the `https://` scheme **in `prod`** — `FeedClient` rejects non-`https` URLs only when `APP_ENV=prod` (so local/dev can point at an `http://` container on a shared Docker network). Redirects are refused in all envs (`max_redirects: 0`).
 - `FeedExtension` (`feed_unread_count()` Twig function) memoizes the count per request.
-- The custom Twig namespace `@AppFeed` is registered in `config/packages/twig.yaml` and points to `src/Module/Feed/template/`.
+- The custom Twig namespace `@AppFeed` is configured in `config/packages/twig.yaml` and points to `src/Module/Feed/template/`.
 - The Twig global `whoisooo_homepage_url` is sourced from the `WHOISOOO_HOMEPAGE_URL` env var.
 
 ### Infrastructure Layer
@@ -410,7 +434,7 @@ Tests override environment values per case with `App\Tests\_fixtures\EnvOverride
 - TOTP secret stored **encrypted at rest** via `TotpSecretEncryptor` (libsodium AEAD — `sodium_crypto_secretbox`)
 - `EncryptedTotpAuthenticator` decorates `scheb_two_factor.security.totp_authenticator` and decrypts the secret just-in-time; `User::__serialize()` leaves `plainPassword` and the decrypted TOTP secret out of the session payload, and `TwoFactorAuthenticationListener` clears the decrypted secret on 2FA success
 - Backup codes: 8-char codes (31-char alphabet), hashed with Argon2id via `BackupCodeHasher` (`NativePasswordHasher`), verified with `password_verify`
-- Firewall rule: `^/2fa` requires `IS_AUTHENTICATED_2FA_IN_PROGRESS`; `default_target_path: /app/dashboard` + `always_use_default_target_path: true` (no open redirect)
+- Firewall rule: `^/2fa` requires `IS_AUTHENTICATED_2FA_IN_PROGRESS`. `OAuthAwareTwoFactorSuccessHandler` replaces the `always_use_default_target_path` behavior so a login can return to OAuth consent. It is not an open redirect: an OAuth target must use the same scheme, host, and port, contain no userinfo, and use the exact `/oauth/authorize` path; the endpoint validates it again. Unsafe targets go to `/app/dashboard`.
 - All privileged actions (setup, disable, regenerate codes) require password re-auth; disable additionally requires a valid TOTP code
 - Rate limiting on setup/disable/login keyed by user id or identifier (see `config/packages/rate_limiter.yaml` and `TwoFactorRateLimitSubscriber`)
 - CSRF token IDs added in `csrf.yaml`: `two_factor`, `regenerate_backup_codes`

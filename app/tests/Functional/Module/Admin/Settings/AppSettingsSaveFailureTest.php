@@ -50,6 +50,11 @@ class FailingSaveAppSettingsFacade implements AppSettingsFacadeInterface
         return $this->settings->skipWeekendHolidays;
     }
 
+    public function isMcpEnabled(): bool
+    {
+        return $this->settings->mcpEnabled;
+    }
+
     public function isSlackStatusSyncEnabled(): bool
     {
         return $this->settings->slackStatusSyncEnabled;

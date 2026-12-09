@@ -10,6 +10,16 @@ security:
         dev:
             pattern: ^/(_(profiler|wdt)|css|images|js)/
             security: false
+        oauth_public:
+            pattern: ^/(\.well-known/oauth-(authorization-server|protected-resource)(/.*)?|oauth/(token|revoke))$
+            security: false
+        mcp:
+            pattern: ^/mcp$
+            stateless: true
+            provider: app_user_provider
+            user_checker: App\Infrastructure\Security\UserChecker
+            custom_authenticators:
+                - App\Module\Mcp\Security\McpAccessTokenAuthenticator
         main:
             lazy: true
             provider: app_user_provider
@@ -27,11 +37,15 @@ security:
                 enable_csrf: true
                 csrf_parameter: _csrf_token
                 csrf_token_id: two_factor
+                success_handler: App\Infrastructure\Security\OAuthAwareTwoFactorSuccessHandler
             logout:
                 path: /logout
                 target: app_login
 
     access_control:
+        - { path: ^/mcp$, roles: PUBLIC_ACCESS, methods: [OPTIONS] }
+        - { path: ^/mcp$, roles: ROLE_USER }
+        - { path: ^/oauth/authorize, roles: ROLE_USER }
         - { path: ^/2fa, role: IS_AUTHENTICATED_2FA_IN_PROGRESS }
         - { path: ^/app, roles: ROLE_USER }
         - { path: ^/fc-load-events, roles: ROLE_USER }

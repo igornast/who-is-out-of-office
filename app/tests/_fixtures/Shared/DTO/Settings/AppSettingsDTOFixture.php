@@ -24,6 +24,7 @@ class AppSettingsDTOFixture implements FixtureInterface
             'minNoticeDays' => 3,
             'maxConsecutiveDays' => 10,
             'skipWeekendHolidays' => false,
+            'mcpEnabled' => false,
             'slackStatusSyncEnabled' => false,
             'organizationName' => 'Acme Inc.',
             'weeklyDigestTime' => '08:15',

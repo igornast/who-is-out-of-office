@@ -17,6 +17,10 @@ class HasWorkdaysAndBalance extends Constraint
 
     public string $maxConsecutiveDaysMessage = 'Leave requests cannot exceed {{ days }} consecutive workdays.';
 
+    public string $invalidDateRangeMessage = 'leave_request.validation.invalid_date_range';
+
+    public string $outsideDateWindowMessage = 'leave_request.validation.outside_date_window';
+
     public function validatedBy(): string
     {
         return HasWorkdaysAndBalanceValidator::class;

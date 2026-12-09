@@ -8,6 +8,7 @@ use App\Module\Admin\DTO\UserProfileDTO;
 use App\Tests\_fixtures\ProfilePhotoFixture;
 use App\Shared\Enum\RoleEnum;
 use App\Shared\Facade\AppSettingsFacadeInterface;
+use App\Shared\Facade\OAuthFacadeInterface;
 use App\Shared\Facade\UserFacadeInterface;
 use App\Shared\Service\RoleTranslator;
 use Doctrine\DBAL\Connection;
@@ -16,6 +17,7 @@ use EasyCorp\Bundle\EasyAdminBundle\Config\Crud;
 use EasyCorp\Bundle\EasyAdminBundle\Field\ImageField;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
 use Symfony\Component\Translation\TranslatableMessage;
@@ -29,6 +31,8 @@ beforeEach(function (): void {
     $this->csrfTokenManager = mock(CsrfTokenManagerInterface::class);
     $this->appSettingsFacade = mock(AppSettingsFacadeInterface::class);
     $this->userFacade = mock(UserFacadeInterface::class);
+    $this->oauthFacade = mock(OAuthFacadeInterface::class);
+    $this->logger = mock(LoggerInterface::class);
     $this->translator = mock(TranslatorInterface::class);
 });
 
@@ -53,6 +57,8 @@ it('limits admin profile photo uploads like the profile page', function (): void
         appSettingsFacade: $this->appSettingsFacade,
         userFacade: $this->userFacade,
         translator: $this->translator,
+        oauthFacade: $this->oauthFacade,
+        logger: $this->logger,
     );
 
     $uploadField = adminProfilePhotoUploadField($controller);
@@ -84,6 +90,8 @@ it('stores admin photo uploads through the user facade', function (): void {
         appSettingsFacade: $this->appSettingsFacade,
         userFacade: $this->userFacade,
         translator: $this->translator,
+        oauthFacade: $this->oauthFacade,
+        logger: $this->logger,
     );
     $file = new UploadedFile(ProfilePhotoFixture::jpeg(10, 10), 'me.jpg', 'image/jpeg', null, true);
     $this->userFacade->expects('storeProfileImage')->once()->with($file->getPathname(), 'me-uuid.jpg');
@@ -104,6 +112,8 @@ it('tells the admin the photo limit and checks it in the browser', function (): 
         appSettingsFacade: $this->appSettingsFacade,
         userFacade: $this->userFacade,
         translator: $this->translator,
+        oauthFacade: $this->oauthFacade,
+        logger: $this->logger,
     ))->getAsDto();
     $help = $field->getHelp();
 
@@ -129,6 +139,8 @@ it('names the limit when the whole admin request is too large', function (): voi
         appSettingsFacade: $this->appSettingsFacade,
         userFacade: $this->userFacade,
         translator: $this->translator,
+        oauthFacade: $this->oauthFacade,
+        logger: $this->logger,
     )->configureCrud(Crud::new())->getAsDto();
 
     expect($crudDto->getEditFormOptions()->get('post_max_size_message'))->toBe(UserProfileDTO::PROFILE_REQUEST_TOO_LARGE_MESSAGE)
@@ -146,6 +158,8 @@ it('uses defaultAnnualAllowance from settings when creating a new user', functio
         appSettingsFacade: $this->appSettingsFacade,
         userFacade: $this->userFacade,
         translator: $this->translator,
+        oauthFacade: $this->oauthFacade,
+        logger: $this->logger,
     );
 
     $user = $controller->createEntity(User::class);
@@ -182,6 +196,8 @@ it('persists a new user and opens its initial period atomically', function (): v
         appSettingsFacade: $this->appSettingsFacade,
         userFacade: $this->userFacade,
         translator: $this->translator,
+        oauthFacade: $this->oauthFacade,
+        logger: $this->logger,
     );
 
     $controller->persistEntity($entityManager, $user);
@@ -218,6 +234,8 @@ it('adds the user role to an administrator before persisting', function (): void
         appSettingsFacade: $this->appSettingsFacade,
         userFacade: $this->userFacade,
         translator: $this->translator,
+        oauthFacade: $this->oauthFacade,
+        logger: $this->logger,
     );
 
     $controller->persistEntity($entityManager, $user);
@@ -256,6 +274,8 @@ it('stores only the user role when no role was selected for a new user', functio
         appSettingsFacade: $this->appSettingsFacade,
         userFacade: $this->userFacade,
         translator: $this->translator,
+        oauthFacade: $this->oauthFacade,
+        logger: $this->logger,
     );
 
     $controller->persistEntity($entityManager, $user);
@@ -288,6 +308,8 @@ it('stores only the user role when every checkbox was cleared on update', functi
         appSettingsFacade: $this->appSettingsFacade,
         userFacade: $this->userFacade,
         translator: $this->translator,
+        oauthFacade: $this->oauthFacade,
+        logger: $this->logger,
     );
 
     $controller->updateEntity($entityManager, $user);
@@ -317,6 +339,8 @@ it('does not duplicate the user role on update', function (): void {
         appSettingsFacade: $this->appSettingsFacade,
         userFacade: $this->userFacade,
         translator: $this->translator,
+        oauthFacade: $this->oauthFacade,
+        logger: $this->logger,
     );
 
     $controller->updateEntity($entityManager, $user);
@@ -346,6 +370,8 @@ it('keeps the stored roles a plain list when a duplicate comes before the user r
         appSettingsFacade: $this->appSettingsFacade,
         userFacade: $this->userFacade,
         translator: $this->translator,
+        oauthFacade: $this->oauthFacade,
+        logger: $this->logger,
     );
 
     $controller->updateEntity($entityManager, $user);
@@ -365,6 +391,8 @@ it('schedules the first balance reset for 1 January next year when creating a ne
         appSettingsFacade: $this->appSettingsFacade,
         userFacade: $this->userFacade,
         translator: $this->translator,
+        oauthFacade: $this->oauthFacade,
+        logger: $this->logger,
     );
 
     $user = $controller->createEntity(User::class);
@@ -400,6 +428,8 @@ it('rolls back the user insert when initial period creation fails', function ():
         appSettingsFacade: $this->appSettingsFacade,
         userFacade: $this->userFacade,
         translator: $this->translator,
+        oauthFacade: $this->oauthFacade,
+        logger: $this->logger,
     );
 
     expect(fn () => $controller->persistEntity($entityManager, $user))->toThrow(RuntimeException::class, 'boom');
@@ -432,6 +462,8 @@ it('joins an existing transaction without committing it', function (): void {
         appSettingsFacade: $this->appSettingsFacade,
         userFacade: $this->userFacade,
         translator: $this->translator,
+        oauthFacade: $this->oauthFacade,
+        logger: $this->logger,
     );
 
     $controller->persistEntity($entityManager, $user);
@@ -468,6 +500,8 @@ it('adds the user role before joining an existing transaction', function (): voi
         appSettingsFacade: $this->appSettingsFacade,
         userFacade: $this->userFacade,
         translator: $this->translator,
+        oauthFacade: $this->oauthFacade,
+        logger: $this->logger,
     );
 
     $controller->persistEntity($entityManager, $user);
@@ -502,7 +536,74 @@ it('leaves rollback to the owner of an existing transaction', function (): void 
         appSettingsFacade: $this->appSettingsFacade,
         userFacade: $this->userFacade,
         translator: $this->translator,
+        oauthFacade: $this->oauthFacade,
+        logger: $this->logger,
     );
 
     expect(fn () => $controller->persistEntity($entityManager, $user))->toThrow(RuntimeException::class, 'boom');
+});
+
+it('revokes OAuth grants and logs the count after an admin sets a password', function (): void {
+    $user = new User(
+        id: Ramsey\Uuid\Uuid::uuid4(),
+        firstName: 'Target',
+        lastName: 'User',
+        email: 'target@example.com',
+        password: 'old-password',
+        profileImageUrl: 'a.png',
+        plainPassword: 'new-password',
+    );
+    $entityManager = mock(EntityManagerInterface::class);
+    $this->passwordHasher->expects('hashPassword')->once()->with($user, 'new-password')->andReturn('new-hash');
+    $entityManager->expects('persist')->once()->with($user);
+    $entityManager->expects('flush')->once();
+    $this->oauthFacade->expects('revokeAllGrantsForUser')->once()->with($user->id->toString())->andReturn(3);
+    $this->logger->expects('info')->once()->with('[OAUTH][REVOKE]: Revoked 3 grants after password change.', [
+        'user_id' => $user->id->toString(),
+        'count' => 3,
+    ]);
+
+    $controller = new UserCrudController(
+        roleTranslator: $this->roleTranslator,
+        passwordHasher: $this->passwordHasher,
+        urlGenerator: $this->urlGenerator,
+        csrfTokenManager: $this->csrfTokenManager,
+        appSettingsFacade: $this->appSettingsFacade,
+        userFacade: $this->userFacade,
+        translator: $this->translator,
+        oauthFacade: $this->oauthFacade,
+        logger: $this->logger,
+    );
+
+    $controller->updateEntity($entityManager, $user);
+});
+
+it('does not revoke OAuth grants when an admin does not set a password', function (): void {
+    $user = new User(
+        id: Ramsey\Uuid\Uuid::uuid4(),
+        firstName: 'Target',
+        lastName: 'User',
+        email: 'target@example.com',
+        password: 'old-password',
+        profileImageUrl: 'a.png',
+    );
+    $entityManager = mock(EntityManagerInterface::class);
+    $entityManager->expects('persist')->once()->with($user);
+    $entityManager->expects('flush')->once();
+    $this->oauthFacade->expects('revokeAllGrantsForUser')->never();
+    $this->logger->expects('info')->never();
+
+    $controller = new UserCrudController(
+        roleTranslator: $this->roleTranslator,
+        passwordHasher: $this->passwordHasher,
+        urlGenerator: $this->urlGenerator,
+        csrfTokenManager: $this->csrfTokenManager,
+        appSettingsFacade: $this->appSettingsFacade,
+        userFacade: $this->userFacade,
+        translator: $this->translator,
+        oauthFacade: $this->oauthFacade,
+        logger: $this->logger,
+    );
+
+    $controller->updateEntity($entityManager, $user);
 });

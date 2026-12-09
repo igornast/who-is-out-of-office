@@ -12,7 +12,7 @@ use App\Shared\Enum\BalanceLedgerEntryTypeEnum;
 use App\Shared\Enum\BalanceLedgerSourceEnum;
 use App\Shared\Facade\LeaveRequestFacadeInterface;
 use App\Shared\Facade\UserFacadeInterface;
-use App\Shared\Handler\LeaveRequest\Command\SaveLeaveRequestCommand;
+use App\Shared\Handler\LeaveRequest\Command\SubmitLeaveRequestCommand;
 use App\Shared\Handler\User\Command\RecordBalanceChangeCommand;
 use Doctrine\ORM\EntityManagerInterface;
 use Ramsey\Uuid\Uuid;
@@ -33,9 +33,10 @@ it('writes a usage entry linked to the request when a booking is made', function
     expect($userDTO)->not->toBeNull();
     $start = new DateTimeImmutable('next monday');
 
-    $this->leaveRequestFacade->save(new SaveLeaveRequestCommand(
-        userDTO: $userDTO,
-        leaveRequestTypeDTO: findBalanceAffectingLeaveType($this->leaveRequestFacade),
+    $leaveType = findBalanceAffectingLeaveType($this->leaveRequestFacade);
+    $this->leaveRequestFacade->submit(new SubmitLeaveRequestCommand(
+        userId: $userId,
+        leaveTypeId: $leaveType->id->toString(),
         startDate: $start,
         endDate: $start->modify('+2 days'),
     ));
@@ -95,9 +96,10 @@ it('books through the facade without accruing when reset day is on account creat
     expect($userDTO)->not->toBeNull();
     $start = new DateTimeImmutable('next monday');
 
-    $this->leaveRequestFacade->save(new SaveLeaveRequestCommand(
-        userDTO: $userDTO,
-        leaveRequestTypeDTO: findBalanceAffectingLeaveType($this->leaveRequestFacade),
+    $leaveType = findBalanceAffectingLeaveType($this->leaveRequestFacade);
+    $this->leaveRequestFacade->submit(new SubmitLeaveRequestCommand(
+        userId: $userId,
+        leaveTypeId: $leaveType->id->toString(),
         startDate: $start,
         endDate: $start,
     ));
@@ -157,14 +159,16 @@ it('attributes January absence dates to the period open before the year boundary
     $userDTO = $this->userFacade->getUser($userId);
     expect($userDTO)->not->toBeNull();
     $absenceStart = $resetDay->modify('+1 week');
+    $absenceStart = $absenceStart->modify(sprintf('+%d days', (8 - (int) $absenceStart->format('N')) % 7));
 
     expect($resetDay->format('m-d'))->toBe('01-01')
         ->and($absenceStart->format('m'))->toBe('01')
         ->and(new DateTimeImmutable('today'))->toBeLessThan($resetDay);
 
-    $this->leaveRequestFacade->save(new SaveLeaveRequestCommand(
-        userDTO: $userDTO,
-        leaveRequestTypeDTO: findBalanceAffectingLeaveType($this->leaveRequestFacade),
+    $leaveType = findBalanceAffectingLeaveType($this->leaveRequestFacade);
+    $this->leaveRequestFacade->submit(new SubmitLeaveRequestCommand(
+        userId: $userId,
+        leaveTypeId: $leaveType->id->toString(),
         startDate: $absenceStart,
         endDate: $absenceStart->modify('+1 day'),
     ));

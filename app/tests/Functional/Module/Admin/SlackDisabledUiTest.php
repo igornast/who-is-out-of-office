@@ -34,6 +34,11 @@ it('hides the Slack and weekly digest settings when Slack is disabled', function
         foreach (APP_SETTINGS_SLACK_SELECTORS as $selector) {
             expect($crawler->filter($selector)->count())->toBe(0);
         }
+
+        $mcpCard = $crawler->filterXPath('//div[contains(concat(" ", normalize-space(@class), " "), " settings-card ")][.//h3[normalize-space()="MCP Access"]]');
+
+        expect($mcpCard->count())->toBe(1)
+            ->and($mcpCard->filter('input[name="app_settings_form[mcpEnabled]"]')->count())->toBe(1);
     });
 });
 

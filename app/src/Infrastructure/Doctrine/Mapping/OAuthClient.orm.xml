@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+    <entity name="App\Infrastructure\Doctrine\Entity\OAuthClient" table="oauth_client">
+        <id name="id" type="uuid" column="id"><generator strategy="NONE"/></id>
+        <field name="clientId" column="client_id" type="string" length="255"><options><option name="charset">ascii</option><option name="collation">ascii_bin</option></options></field>
+        <field name="clientName" column="client_name" type="string" length="100"/>
+        <field name="lastConsentedAt" column="last_consented_at" type="datetime_immutable"/>
+        <field name="createdAt" column="created_at" type="datetime_immutable"/>
+        <field name="updatedAt" column="updated_at" type="datetime_immutable"/>
+        <unique-constraints><unique-constraint name="uniq_oauth_client_client_id" columns="client_id"/></unique-constraints>
+        <indexes><index name="idx_oauth_client_last_consented" columns="last_consented_at"/></indexes>
+        <lifecycle-callbacks><lifecycle-callback type="preUpdate" method="updateTimestamp"/></lifecycle-callbacks>
+    </entity>
+</doctrine-mapping>

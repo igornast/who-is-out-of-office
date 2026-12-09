@@ -24,6 +24,7 @@ Admin/
 │   ├── AppearanceSettingsController.php
 │   ├── AppSettingsController.php
 │   ├── CalendarViewController.php
+│   ├── ConnectedAppsController.php     # OAuth grants and MCP connect command for the current user
 │   ├── DashboardController.php         # Main dashboard + menu config
 │   ├── HolidayCalendarCrudController.php
 │   ├── HolidayCalendarImportController.php
@@ -93,7 +94,7 @@ Admin/
 |---|---|---|---|
 | `LeaveRequestCrudController` | CRUD `/leave-request` | `ROLE_USER` | User's own leave requests (admins see all) |
 | `TeamLeaveRequestCrudController` | CRUD `/team/leave-requests` | `ROLE_ADMIN` or `ROLE_MANAGER` | Team leave requests with approve/reject/batch actions |
-| `LeaveRequestActionController` | `/app/leave-request/{id}/withdraw` | Voter | Withdraw a leave request (POST) |
+| `LeaveRequestActionController` | `/app/leave-request/{id}/withdraw` | Voter | Withdraw a leave request through `LeaveRequestFacade::withdraw()` (POST) |
 | | `/app/leave-request/{id}/approve` | Voter | Approve a leave request (POST) |
 | | `/app/leave-request/{id}/reject` | Voter | Reject a leave request (POST) |
 | | `/app/leave-requests/new` | `ROLE_USER` | New leave request form (GET) |
@@ -112,6 +113,7 @@ Admin/
 | Controller | Route | Access | Description |
 |---|---|---|---|
 | `AppSettingsController` | `/app/settings` | `ROLE_ADMIN` | Application-wide settings (auto-approve, allowances) |
+| `ConnectedAppsController` | `/app/settings/connected-apps` | `ROLE_USER` | View and revoke the current user's OAuth grants and copy MCP connect commands |
 | `AppearanceSettingsController` | `/app/settings/appearance` | `ROLE_USER` | Theme and palette preferences |
 | `AccountSecurityController` | `/app/settings/account-security` | `ROLE_USER` | Password change |
 | `IntegrationSettingsController` | `/app/settings/integrations` | `ROLE_ADMIN` | Integration status, Slack notifications and status sync management |
@@ -164,7 +166,7 @@ All forms use DTOs as `data_class`. Validation constraints live on the DTO.
 | Listener | Event | Description |
 |---|---|---|
 | `KeepProfileImageUnlessRemovedListener` | `FormEvents::POST_SUBMIT` on the admin user edit form | Keeps the stored photo when the photo field comes back empty, unless a stored file was removed |
-| `OnLoginCheckProfileListener` | `LoginSuccessEvent` | Blocks login if user has a pending (unactivated) invitation |
+| `OnLoginCheckProfileListener` | Main firewall `LoginSuccessEvent` | Blocks login if user has a pending (unactivated) invitation; MCP and OAuth public firewalls are not checked by this listener |
 
 ## Live Components
 
@@ -177,7 +179,7 @@ All forms use DTOs as `data_class`. Validation constraints live on the DTO.
 
 | Constraint | Validator | Description |
 |---|---|---|
-| `HasWorkdaysAndBalance` | `HasWorkdaysAndBalanceValidator` | Validates that a date range contains workdays and user has sufficient leave balance (skipped for non-balance-affecting leave types) |
+| `HasWorkdaysAndBalance` | `HasWorkdaysAndBalanceValidator` | Delegates to `LeaveRequestFacade::checkSubmission()`: date order and the date window apply to every leave type; notice, maximum consecutive days, workday and balance rules apply only to balance-affecting types |
 
 ## Data Scoping by Role
 

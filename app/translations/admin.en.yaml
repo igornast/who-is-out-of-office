@@ -22,6 +22,7 @@ menu:
         integrations: Integrations
         account_security: Security
         appearance: Appearance
+        connected_apps: Connected Apps
         balance_history: 'Balance History'
     section:
         my_team: My Team
@@ -166,6 +167,7 @@ leave_request:
             invalid_csrf: Invalid CSRF token.
             access_denied: Access denied.
             status_changed: The leave request status was already changed.
+            only_pending_or_approved_withdraw: 'Only pending or approved requests can be withdrawn.'
             only_pending_approve: Only pending requests can be approved.
             only_pending_reject: Only pending requests can be rejected.
     new:
@@ -519,6 +521,8 @@ crud:
             weekly_digest_desc: Choose when the Slack weekly digest is sent. A saved change applies to the next digest. A time that already passed this week takes effect next week.
             organization: Organization
             organization_desc: The organization name displayed in email communications and the footer of outbound emails.
+            mcp: MCP Access
+            mcp_desc: Control whether MCP and OAuth integrations are available to connected applications.
         field:
             auto_approve: Auto Approve
             auto_approve_delay: Auto Approve Delay (minutes)
@@ -531,6 +535,8 @@ crud:
             max_consecutive_days_help: Maximum number of consecutive days allowed per leave request (0 = unlimited)
             skip_weekend_holidays: Skip weekend public holidays
             skip_weekend_holidays_help: When enabled, public holidays falling on Saturday or Sunday will not appear in Slack weekly digest notifications
+            mcp_enabled: Enable MCP access
+            mcp_enabled_help: When enabled, MCP and OAuth integrations can be used by connected applications.
             slack_status_sync_enabled: Enable Slack status auto-sync
             slack_status_sync_enabled_help: When enabled, users' Slack statuses will be automatically set when they are on approved leave and cleared when the leave ends. Requires a paid Slack workspace and an authorized admin token.
             weekly_digest_day: Send day
@@ -617,6 +623,42 @@ settings:
             password_changed: Your password has been updated successfully.
         action:
             update_password: Update Password
+    connected_apps:
+        title: Connected Apps
+        description: Applications that have access to your Who's Out of Office account.
+        connect:
+            title: Connect an AI assistant
+            description: 'Who''s OOO works as an MCP server, so Claude Code or Codex can check your balance and submit leave requests for you. Pick your client, run its command in a terminal, then sign in and allow access.'
+            claude_code:
+                title: Claude Code
+                hint: 'Then run /mcp in Claude Code, pick whoisooo and sign in.'
+            codex:
+                title: Codex
+                hint: 'Codex opens the sign-in page straight away. To sign in again later, run codex mcp login whoisooo.'
+            copy: Copy
+            copied: Copied
+            other_clients: 'Any other MCP client can connect to %resource% if it supports client ID metadata documents. If yours doesn''t, ask your administrator to register it.'
+        field:
+            application: Application
+            publisher: Publisher
+            permissions: Permissions
+            connected: Connected
+            actions: Actions
+        static_client: Added by your administrator
+        scope:
+            leave_read: Leave requests
+            leave_write: Write leave requests
+        action:
+            revoke: Revoke access
+        success:
+            revoked: The application connection has been revoked.
+        error:
+            not_found: Connection not found.
+        empty:
+            title: No connected apps.
+            description: No application is connected yet.
+        unavailable: Connected apps are not available right now.
+        disabled: Connected apps have been turned off by your administrator.
     two_factor:
         info:
             already_enabled: Two-factor authentication is already enabled on your account.
@@ -866,6 +908,7 @@ balance_history:
         system: 'System'
     source:
         app: 'App'
+        mcp: 'AI assistant (MCP)'
         slack: 'Slack'
         scheduler: 'Scheduler'
         migration: 'Migration'
