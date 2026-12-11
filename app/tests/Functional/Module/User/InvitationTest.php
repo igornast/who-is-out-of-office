@@ -30,13 +30,24 @@ it('displays the invitation form for a valid token', function (): void {
         ->and($client->getCrawler()->filter('script[type="importmap"]')->count())->toBe(1);
 });
 
-it('returns 404 for an invalid token', function (): void {
-    $client = createPantherClient();
+it('redirects an unknown invitation token to the login page with a one-time notice', function (): void {
+    static::ensureKernelShutdown();
+    $client = static::createClient();
     $client->request('GET', '/invitation/invalid-token-that-does-not-exist');
 
-    $content = $client->getCrawler()->text();
+    expect($client->getResponse()->getStatusCode())->toBe(302)
+        ->and($client->getResponse()->headers->get('Location'))->toBe('/login');
 
-    expect($content)->toContain('NotFoundHttpException');
+    $notice = static::getContainer()->get('translator')->trans('invitation.invalid_link', domain: 'messages');
+
+    $crawler = $client->followRedirect();
+
+    expect($crawler->filter('.alert-notice')->count())->toBe(1)
+        ->and($crawler->filter('.alert-notice')->text())->toBe($notice);
+
+    $crawler = $client->request('GET', '/login');
+
+    expect($crawler->filter('.alert-notice')->count())->toBe(0);
 });
 
 it('does not mention Slackbot in the invitation form when Slack is disabled', function (): void {
@@ -65,7 +76,7 @@ it('mentions Slackbot in the invitation form by default', function (): void {
     expect($response->text())->toContain('Slackbot');
 });
 
-it('completes the invitation and activates the user account', function (): void {
+it('completes the invitation, activates the account and shows the notice when the link is reused', function (): void {
     $client = createPantherClient();
     $client->request('GET', '/invitation/test-invitation-token-abc123');
 
@@ -101,6 +112,15 @@ it('completes the invitation and activates the user account', function (): void 
         ->findOneBy(['token' => 'test-invitation-token-abc123']);
 
     expect($invitation)->toBeNull();
+
+    $client->request('GET', '/invitation/test-invitation-token-abc123');
+    $client->waitFor('.login-card');
+
+    $notice = static::getContainer()->get('translator')->trans('invitation.invalid_link', domain: 'messages');
+
+    expect($client->getCurrentURL())->toEndWith('/login')
+        ->and($client->getCrawler()->filter('.alert-notice')->count())->toBe(1)
+        ->and($client->getCrawler()->filter('.alert-notice')->text())->toBe($notice);
 });
 
 it('shows validation error when passwords do not match', function (): void {

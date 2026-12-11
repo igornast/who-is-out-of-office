@@ -123,6 +123,7 @@ invitation:
     title: Complete Your Account
     subtitle: Set up your profile to get started.
     submit: Create Account
+    invalid_link: This invitation link has already been used or is no longer valid. Log in, or reset your password if you've forgotten it.
     field:
         first_name: First Name
         last_name: Last Name
