@@ -16,15 +16,17 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Session\Flash\FlashBagInterface;
 use Symfony\Component\HttpFoundation\Session\Session;
-use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
 use Symfony\Component\Security\Core\User\UserInterface;
+use Symfony\Contracts\Translation\TranslatorInterface;
 
 beforeEach(function (): void {
     $this->invitationRepository = mock(InvitationRepositoryInterface::class);
     $this->userFacade = mock(UserFacadeInterface::class);
+    $this->translator = mock(TranslatorInterface::class);
+    $this->translator->allows('trans')->andReturnUsing(fn (string $id): string => $id);
 
     $this->form = mock(FormInterface::class);
     $this->form->allows('createView')->andReturn(mock(FormView::class));
@@ -37,10 +39,13 @@ beforeEach(function (): void {
     });
 
     $urlGenerator = mock(UrlGeneratorInterface::class);
-    $urlGenerator->allows('generate')->andReturn('/redirect-url');
+    $urlGenerator->allows('generate')->andReturnUsing(fn (string $name): string => sprintf('/generated/%s', $name));
 
+    $this->flashes = [];
     $flashBag = mock(FlashBagInterface::class);
-    $flashBag->allows('add');
+    $flashBag->allows('add')->andReturnUsing(function (string $type, mixed $message): void {
+        $this->flashes[] = [$type, $message];
+    });
     $session = mock(Session::class);
     $session->allows('getFlashBag')->andReturn($flashBag);
     $requestStack = new RequestStack();
@@ -68,6 +73,7 @@ beforeEach(function (): void {
         invitationRepository: $this->invitationRepository,
         slackEnabled: true,
         userFacade: $this->userFacade,
+        translator: $this->translator,
     );
     $this->controller->setContainer($container);
 });
@@ -82,11 +88,17 @@ function buildInvitationDTO(): InvitationDTO
     );
 }
 
-it('throws 404 when invitation token is not found', function (): void {
+it('redirects a missing invitation token to the login page with a warning flash', function (string $method): void {
     $this->invitationRepository->expects('findOneByToken')->with('invalid-token')->andReturn(null);
+    $this->form->expects('handleRequest')->never();
+    $this->userFacade->expects('acceptUserInvitation')->never();
 
-    ($this->controller)('invalid-token', Request::create('/invitation/invalid-token'));
-})->throws(NotFoundHttpException::class);
+    $response = ($this->controller)('invalid-token', Request::create('/invitation/invalid-token', $method));
+
+    expect($response->getStatusCode())->toBe(302)
+        ->and($response->headers->get('Location'))->toBe('/generated/app_login')
+        ->and($this->flashes)->toBe([['warning', 'invitation.invalid_link']]);
+})->with(['GET' => ['GET'], 'POST' => ['POST']]);
 
 it('renders invitation form on GET request', function (): void {
     $this->invitationRepository->expects('findOneByToken')->andReturn(buildInvitationDTO());
@@ -122,6 +134,7 @@ it('redirects an already-authenticated user to the dashboard without touching th
         invitationRepository: $this->invitationRepository,
         slackEnabled: true,
         userFacade: $this->userFacade,
+        translator: $this->translator,
     );
     $controller->setContainer($container);
 
@@ -156,6 +169,7 @@ it('passes the Slack enabled option to the invitation form', function (): void {
         invitationRepository: $this->invitationRepository,
         slackEnabled: false,
         userFacade: $this->userFacade,
+        translator: $this->translator,
     );
     $this->controller->setContainer($this->container);
 

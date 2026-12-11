@@ -13,8 +13,8 @@ use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Contracts\Translation\TranslatorInterface;
 
 #[Route('/invitation/{token}', name: 'app_user_invitation', methods: ['GET', 'POST'])]
 class InvitationController extends AbstractController
@@ -24,6 +24,7 @@ class InvitationController extends AbstractController
         private readonly bool $slackEnabled,
         private readonly InvitationRepositoryInterface $invitationRepository,
         private readonly UserFacadeInterface $userFacade,
+        private readonly TranslatorInterface $translator,
     ) {
     }
 
@@ -36,7 +37,9 @@ class InvitationController extends AbstractController
         $invitationDTO = $this->invitationRepository->findOneByToken($token);
 
         if (!$invitationDTO instanceof InvitationDTO) {
-            throw new NotFoundHttpException();
+            $this->addFlash('warning', $this->translator->trans('invitation.invalid_link'));
+
+            return $this->redirectToRoute('app_login');
         }
 
         $form = $this->createForm(UserInvitationType::class, new UserInvitationRequestDTO('', '', ''), [

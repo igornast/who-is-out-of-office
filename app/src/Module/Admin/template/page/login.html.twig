@@ -141,6 +141,16 @@
             margin-bottom: 20px;
         }
 
+        .alert-notice {
+            background: var(--primary-subtle);
+            color: var(--text-primary);
+            border: 1px solid var(--primary);
+            border-radius: var(--radius-md);
+            padding: 10px 14px;
+            font-size: 13px;
+            margin-bottom: 20px;
+        }
+
         html.dark body { background: var(--app-bg); }
         html.dark .login-card {
             background: var(--app-surface);
@@ -183,6 +193,10 @@
                     {{ error.messageKey|trans(error.messageData, 'security') }}
                 </div>
             {% endif %}
+
+            {% for message in app.flashes('warning') %}
+                <div class="alert-notice" role="status">{{ message }}</div>
+            {% endfor %}
 
             <form method="post" action="{{ action|default('') }}">
                 {% if csrf_token_intention|default(false) %}
