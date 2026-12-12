@@ -66,66 +66,73 @@ it('lets a manager approve a selected team request in the browser', function ():
     $client = createPantherClient();
     loginUserWithLoginForm($client, 'elena.novak@whoisooo.app', '123');
 
-    $client->request('GET', '/app/dashboard/team/leave-requests');
-    $client->waitForVisibility('.form-batch-checkbox');
+    try {
+        $client->request('GET', '/app/dashboard/team/leave-requests');
+        $client->waitForVisibility('.form-batch-checkbox');
 
-    foreach (['light', 'dark'] as $mode) {
-        $client->executeScript(sprintf(
-            "localStorage.setItem('whosooo-theme', '%s'); document.documentElement.classList.toggle('dark', %s); document.documentElement.classList.toggle('ea-dark-scheme', %s); document.documentElement.dataset.bsTheme = '%s'; document.documentElement.style.colorScheme = '%s';",
-            $mode,
-            'dark' === $mode ? 'true' : 'false',
-            'dark' === $mode ? 'true' : 'false',
-            'dark' === $mode ? 'dark' : 'light',
-            'dark' === $mode ? 'dark' : 'light',
+        foreach (['light', 'dark'] as $mode) {
+            $client->executeScript(sprintf(
+                "localStorage.setItem('whosooo-theme', '%s'); document.documentElement.classList.toggle('dark', %s); document.documentElement.classList.toggle('ea-dark-scheme', %s); document.documentElement.dataset.bsTheme = '%s'; document.documentElement.style.colorScheme = '%s';",
+                $mode,
+                'dark' === $mode ? 'true' : 'false',
+                'dark' === $mode ? 'true' : 'false',
+                'dark' === $mode ? 'dark' : 'light',
+                'dark' === $mode ? 'dark' : 'light',
+            ));
+            usleep(250000);
+
+            $contrast = $client->executeScript(
+                "const checkbox = document.querySelector('[value=\"{$this->pendingRequest->id}\"]');
+                if (!checkbox) return {ratio: 0};
+                const parseColor = (color) => {
+                    const match = color.match(/rgba?\\((\\d+),\\s*(\\d+),\\s*(\\d+)(?:,\\s*([\\d.]+))?\\)/);
+                    if (!match || (match[4] !== undefined && Number(match[4]) === 0)) return null;
+                    return [Number(match[1]), Number(match[2]), Number(match[3])];
+                };
+                const backgroundColor = (element) => {
+                    for (let node = element; node; node = node.parentElement) {
+                        const color = parseColor(getComputedStyle(node).backgroundColor);
+                        if (color) return color;
+                    }
+                    return [255, 255, 255];
+                };
+                const luminance = (color) => color.map((channel) => channel / 255).map((channel) => channel <= 0.03928 ? channel / 12.92 : Math.pow((channel + 0.055) / 1.055, 2.4)).reduce((sum, channel, index) => sum + channel * [0.2126, 0.7152, 0.0722][index], 0);
+                const border = parseColor(getComputedStyle(checkbox).borderTopColor);
+                const background = backgroundColor(checkbox.closest('td'));
+                if (!border || checkbox.checked) return {ratio: 0};
+                const borderLuminance = luminance(border);
+                const backgroundLuminance = luminance(background);
+                return {ratio: (Math.max(borderLuminance, backgroundLuminance) + 0.05) / (Math.min(borderLuminance, backgroundLuminance) + 0.05)};"
+            );
+
+            expect($contrast['ratio'] ?? 0)->toBeGreaterThanOrEqual(3.0);
+        }
+
+        $client->getCrawler()->filter(sprintf('[value="%s"]', $this->pendingRequest->id))->click();
+        $client->wait(5)->until(static fn (): bool => (bool) $client->executeScript(
+            "const action = document.querySelector('[data-action-batch=\"true\"]'); return !!action && !document.querySelector('.batch-actions').inert;"
         ));
-        usleep(250000);
 
-        $contrast = $client->executeScript(
-            "const checkbox = document.querySelector('[value=\"{$this->pendingRequest->id}\"]');
-            if (!checkbox) return {ratio: 0};
-            const parseColor = (color) => {
-                const match = color.match(/rgba?\\((\\d+),\\s*(\\d+),\\s*(\\d+)(?:,\\s*([\\d.]+))?\\)/);
-                if (!match || (match[4] !== undefined && Number(match[4]) === 0)) return null;
-                return [Number(match[1]), Number(match[2]), Number(match[3])];
-            };
-            const backgroundColor = (element) => {
-                for (let node = element; node; node = node.parentElement) {
-                    const color = parseColor(getComputedStyle(node).backgroundColor);
-                    if (color) return color;
-                }
-                return [255, 255, 255];
-            };
-            const luminance = (color) => color.map((channel) => channel / 255).map((channel) => channel <= 0.03928 ? channel / 12.92 : Math.pow((channel + 0.055) / 1.055, 2.4)).reduce((sum, channel, index) => sum + channel * [0.2126, 0.7152, 0.0722][index], 0);
-            const border = parseColor(getComputedStyle(checkbox).borderTopColor);
-            const background = backgroundColor(checkbox.closest('td'));
-            if (!border || checkbox.checked) return {ratio: 0};
-            const borderLuminance = luminance(border);
-            const backgroundLuminance = luminance(background);
-            return {ratio: (Math.max(borderLuminance, backgroundLuminance) + 0.05) / (Math.min(borderLuminance, backgroundLuminance) + 0.05)};"
-        );
+        expect((bool) $client->executeScript(
+            "return document.querySelector('.page-actions-stack').classList.contains('rows-are-selected');"
+        ))->toBeTrue();
 
-        expect($contrast['ratio'] ?? 0)->toBeGreaterThanOrEqual(3.0);
+        $client->getCrawler()->filter('[data-action-batch="true"]')->click();
+        $client->waitForVisibility('#modal-batch-action');
+        expect($client->getCrawler()->filter('#batch-action-confirmation-title')->text())->not->toBeEmpty();
+
+        $client->getCrawler()->filter('#modal-batch-action-button')->click();
+        $client->waitForElementToContain('#flash-messages', '1 leave request(s) approved.');
+
+        $this->entityManager->clear();
+        $updatedRequest = $this->entityManager->find(LeaveRequest::class, $this->pendingRequest->id);
+        expect($updatedRequest->status)->toBe(LeaveRequestStatusEnum::Approved);
+    } finally {
+        $client->executeScript(<<<'JS'
+            localStorage.removeItem('whosooo-theme');
+            localStorage.removeItem('whosooo-palette');
+            JS);
     }
-
-    $client->getCrawler()->filter(sprintf('[value="%s"]', $this->pendingRequest->id))->click();
-    $client->wait(5)->until(static fn (): bool => (bool) $client->executeScript(
-        "const action = document.querySelector('[data-action-batch=\"true\"]'); return !!action && !document.querySelector('.batch-actions').inert;"
-    ));
-
-    expect((bool) $client->executeScript(
-        "return document.querySelector('.page-actions-stack').classList.contains('rows-are-selected');"
-    ))->toBeTrue();
-
-    $client->getCrawler()->filter('[data-action-batch="true"]')->click();
-    $client->waitForVisibility('#modal-batch-action');
-    expect($client->getCrawler()->filter('#batch-action-confirmation-title')->text())->not->toBeEmpty();
-
-    $client->getCrawler()->filter('#modal-batch-action-button')->click();
-    $client->waitForElementToContain('#flash-messages', '1 leave request(s) approved.');
-
-    $this->entityManager->clear();
-    $updatedRequest = $this->entityManager->find(LeaveRequest::class, $this->pendingRequest->id);
-    expect($updatedRequest->status)->toBe(LeaveRequestStatusEnum::Approved);
 });
 
 it('opens the sidebar and follows a navigation link on a mobile viewport', function (): void {
