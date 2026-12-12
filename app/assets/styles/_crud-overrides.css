@@ -479,3 +479,148 @@ html.dark body.ea .datagrid > tbody > tr > td .icon svg {
         padding: 12px 0;
     }
 }
+
+@media (max-width: 767px) {
+    body.ea .datagrid-scroll {
+        padding: var(--space-1);
+    }
+
+    body.ea .datagrid:not(.datagrid-empty) {
+        background-color: transparent;
+        border: 0;
+        box-shadow: none;
+    }
+
+    body.ea .datagrid:not(.datagrid-empty) > tbody {
+        box-shadow: none;
+    }
+
+    body.ea .datagrid:not(.datagrid-empty) > tbody > tr[data-id] {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: var(--space-3);
+        position: relative;
+        padding: var(--space-4);
+        margin-block-end: var(--space-3);
+        background-color: var(--app-surface);
+        border: 1px solid var(--border-light);
+        border-radius: var(--radius-md);
+        box-shadow: var(--shadow-sm);
+    }
+
+    body.ea .datagrid:not(.datagrid-empty) > tbody > tr[data-id] > td {
+        padding: 0;
+        min-block-size: 0;
+        box-shadow: none;
+        border: 0;
+        white-space: normal;
+        overflow-wrap: anywhere;
+        background-color: transparent;
+    }
+
+    body.ea .datagrid:not(.datagrid-empty) > tbody > tr[data-id] > td:not(.actions, .batch-actions-selector)::before {
+        content: attr(data-label);
+        position: static;
+        display: block;
+        inline-size: auto;
+        padding: 0;
+        margin-block-end: var(--space-1);
+        white-space: normal;
+        font-size: var(--text-xs);
+        font-weight: var(--weight-semibold);
+        color: var(--text-muted);
+    }
+
+    body.ea .datagrid:not(.datagrid-empty) > tbody > tr[data-id] > td.batch-actions-selector {
+        position: absolute;
+        z-index: 1;
+        inset-block-start: var(--space-4);
+        inset-inline-start: var(--space-4);
+    }
+
+    body.ea .datagrid:not(.datagrid-empty) > tbody > tr[data-id] > td.field-image:first-child,
+    body.ea .datagrid:not(.datagrid-empty) > tbody > tr[data-id] > td.batch-actions-selector + td.field-image {
+        position: absolute;
+        z-index: 1;
+        inset-block-start: var(--space-3);
+        inset-inline-start: var(--space-4);
+    }
+
+    body.ea .datagrid:not(.datagrid-empty) > tbody > tr[data-id] > td.batch-actions-selector + td.field-image {
+        inset-inline-start: calc(var(--space-4) + var(--space-6));
+    }
+
+    body.ea .datagrid:not(.datagrid-empty) > tbody > tr[data-id] > td.field-image:first-child .ea-lightbox-thumbnail img,
+    body.ea .datagrid:not(.datagrid-empty) > tbody > tr[data-id] > td.batch-actions-selector + td.field-image .ea-lightbox-thumbnail img {
+        inline-size: var(--space-8);
+        block-size: var(--space-8);
+        object-fit: cover;
+        border-radius: var(--radius-full);
+    }
+
+    body.ea .datagrid:not(.datagrid-empty) > tbody > tr[data-id] > td.field-image:first-child::before,
+    body.ea .datagrid:not(.datagrid-empty) > tbody > tr[data-id] > td.batch-actions-selector + td.field-image::before {
+        content: none;
+    }
+
+    body.ea .datagrid:not(.datagrid-empty) > tbody > tr[data-id] > td[data-column]:first-child:not(.field-image),
+    body.ea .datagrid:not(.datagrid-empty) > tbody > tr[data-id] > td.batch-actions-selector + td[data-column]:not(.field-image),
+    body.ea .datagrid:not(.datagrid-empty) > tbody > tr[data-id] > td.field-image:first-child + td[data-column],
+    body.ea .datagrid:not(.datagrid-empty) > tbody > tr[data-id] > td.batch-actions-selector + td.field-image + td[data-column] {
+        grid-column: 1 / -1;
+        padding-inline-end: var(--space-8);
+        font-size: var(--text-base);
+        font-weight: var(--weight-semibold);
+        color: var(--text-primary);
+    }
+
+    body.ea .datagrid:not(.datagrid-empty) > tbody > tr[data-id] > td[data-column]:first-child:not(.field-image)::before,
+    body.ea .datagrid:not(.datagrid-empty) > tbody > tr[data-id] > td.batch-actions-selector + td[data-column]:not(.field-image)::before,
+    body.ea .datagrid:not(.datagrid-empty) > tbody > tr[data-id] > td.field-image:first-child + td[data-column]::before,
+    body.ea .datagrid:not(.datagrid-empty) > tbody > tr[data-id] > td.batch-actions-selector + td.field-image + td[data-column]::before {
+        content: none;
+    }
+
+    body.ea .datagrid:not(.datagrid-empty) > tbody > tr[data-id] > td.batch-actions-selector + td[data-column]:not(.field-image) {
+        padding-inline-start: var(--space-6);
+    }
+
+    body.ea .datagrid:not(.datagrid-empty) > tbody > tr[data-id] > td.field-image:first-child + td[data-column] {
+        padding-inline-start: calc(var(--space-8) + var(--space-2));
+        min-block-size: var(--space-8);
+    }
+
+    body.ea .datagrid:not(.datagrid-empty) > tbody > tr[data-id] > td.batch-actions-selector + td.field-image + td[data-column] {
+        padding-inline-start: calc(var(--space-6) + var(--space-8) + var(--space-2));
+        min-block-size: var(--space-8);
+    }
+
+    body.ea .datagrid:not(.datagrid-empty) > tbody > tr[data-id] > td.actions {
+        position: absolute;
+        inset-block-start: var(--space-3);
+        inset-inline-end: var(--space-3);
+    }
+
+    body.ea.ea-index-LeaveRequest .datagrid:not(.datagrid-empty) > tbody > tr[data-id] > td:is([data-column="startDate"], [data-column="endDate"]) {
+        background-color: var(--primary-subtle);
+        border-radius: var(--radius-sm);
+        padding: var(--space-1) var(--space-2);
+    }
+
+    html.dark body.ea .datagrid:not(.datagrid-empty) > tbody > tr[data-id]:hover > td {
+        background-color: transparent;
+    }
+
+    html.dark body.ea.ea-index-LeaveRequest .datagrid:not(.datagrid-empty) > tbody > tr[data-id]:hover > td:is([data-column="startDate"], [data-column="endDate"]) {
+        background-color: var(--primary-subtle);
+    }
+
+    body.ea .list-pagination {
+        border: 1px solid var(--border-light);
+        border-radius: var(--radius-md);
+    }
+
+    html.dark body.ea .content-panel-footer {
+        background-color: transparent;
+    }
+}
