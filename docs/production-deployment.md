@@ -98,8 +98,11 @@ Once the proxy is in place, set `TRUSTED_PROXIES` in `app/.env.local` to the add
 connects from. Without it, Symfony ignores the `X-Forwarded-*` headers and treats every request
 as plain `http`. Session cookies then lose the `Secure` flag, and absolute URLs built during a
 request start with `http://`.
-OAuth token and revocation limits are per IP, so this setting is also required for those limits to
-see client addresses instead of the proxy address.
+OAuth token and revocation limits and password login throttling are per IP, so `TRUSTED_PROXIES` is
+required for them to see client addresses. Without it, every client shares the proxy's IP: 25 failed
+or refused attempts from any client block every password login through that proxy, and 5 failures
+for one email lock that user out, both for up to 15 minutes. Limiter state lives in the PHP
+container's filesystem and resets when that container is recreated.
 
 ```dotenv
 # One or more comma-separated IPs or CIDRs, covering only the proxy itself.

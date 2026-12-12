@@ -1,2 +1,6 @@
 error:
     account_not_active: Your account is not active.
+
+'Too many failed login attempts, please try again later.': 'Too many failed sign-in attempts. Please try again later.'
+'Too many failed login attempts, please try again in %minutes% minute.': 'Too many failed sign-in attempts. Please try again in %minutes% minute.'
+'Too many failed login attempts, please try again in %minutes% minutes.': 'Too many failed sign-in attempts. Please try again in %minutes% minutes.'
