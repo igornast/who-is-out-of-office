@@ -67,11 +67,13 @@ bottom_nav:
     team_requests: Team
     profile: Profile
 
-
+common:
+    close: Close
 
 dashboard:
     balance:
         view_history: 'View history'
+    avatar_alt: '%first_name% %last_name% avatar'
     title:
         my_team: My Team
         employee: Employee
@@ -84,6 +86,9 @@ dashboard:
     work_anniversaries:
         title: Work Anniversaries
         no_upcoming: No upcoming work anniversaries
+        years_short: '%count%y'
+    slack:
+        member_id: 'Slack Member ID: %id%'
     my_team:
         members: members
         empty: No team members
@@ -134,6 +139,8 @@ dashboard:
         showing: 'Showing %count% of %total% requests'
         see_all: 'See all requests'
         empty: No recent leave requests
+        duration: '%count% day|%count% days'
+        duration_short: '%count%d'
     leave_balances:
         title: Leave Balances
         empty: No leave types configured
@@ -148,6 +155,12 @@ dashboard:
         my_profile: My Profile
 
 leave_request:
+    status:
+        pending: Pending
+        approved: Approved
+        rejected: Rejected
+        cancelled: Cancelled
+        withdrawn: Withdrawn
     action:
         approve_confirm_title: Approve Leave Request
         approve_confirm_body: Are you sure you want to approve this leave request?
@@ -164,6 +177,8 @@ leave_request:
             rejected: Leave request rejected.
             withdrawn: Leave request withdrawn.
         error:
+            generic: Something went wrong.
+            network: Network error. Please try again.
             invalid_csrf: Invalid CSRF token.
             access_denied: Access denied.
             status_changed: The leave request status was already changed.
@@ -171,6 +186,8 @@ leave_request:
             only_pending_approve: Only pending requests can be approved.
             only_pending_reject: Only pending requests can be rejected.
     new:
+        flash:
+            created: The leave request has been created.
         page_title: New Absence Request
         heading: Create New Absence Request
         cancel: Cancel
@@ -349,6 +366,9 @@ crud:
         batch:
             approve: Approve selected
             reject: Reject selected
+            flash:
+                approved: '%count% leave request(s) approved.'
+                rejected: '%count% leave request(s) rejected.'
 
     team_members:
         detail:
@@ -560,6 +580,7 @@ crud:
             save: Save Changes
         flash:
             save_error: Could not save settings. Check that the settings directory is writable.
+            saved: Settings updated successfully!
 
 settings:
     status:
@@ -667,6 +688,7 @@ settings:
             step1:
                 title: "Step 1: Scan QR Code"
                 desc: Scan this QR code with your authenticator app (Google Authenticator, Authy, 1Password, etc.)
+                qr_alt: QR Code
                 manual_entry: "Can't scan? Enter this key manually:"
                 copy_key: Copy
                 copied: Copied!

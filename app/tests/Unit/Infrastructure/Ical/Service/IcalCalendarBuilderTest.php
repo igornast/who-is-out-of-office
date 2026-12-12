@@ -7,9 +7,14 @@ use App\Shared\DTO\Holiday\PublicHolidayDTO;
 use App\Tests\_fixtures\Shared\DTO\LeaveRequest\LeaveRequestDTOFixture;
 use App\Tests\_fixtures\Shared\DTO\LeaveRequest\LeaveRequestTypeDTOFixture;
 use App\Tests\_fixtures\Shared\DTO\UserDTOFixture;
+use Symfony\Contracts\Translation\TranslatorInterface;
 
 beforeEach(function (): void {
-    $this->builder = new IcalCalendarBuilder();
+    $this->translator = mock(TranslatorInterface::class);
+    $this->translator->allows('trans')->andReturnUsing(
+        fn (string $id, array $parameters = []): string => sprintf('%s|%s', $id, $parameters['%name%'] ?? '')
+    );
+    $this->builder = new IcalCalendarBuilder($this->translator);
 });
 
 it('returns a valid empty calendar when both lists are empty', function (): void {
@@ -53,6 +58,19 @@ it('emits one VEVENT per public holiday prefixed with the country flag', functio
         ->and($output)
         ->toContain('Midsummer Day')
         ->toContain('🇸🇪 Midsummer Day');
+});
+
+it('describes a public holiday with the translated text', function (): void {
+    $holiday = new PublicHolidayDTO(
+        id: 'h1',
+        description: 'Midsummer Day',
+        countryCode: 'SE',
+        date: new DateTimeImmutable('2025-06-21'),
+    );
+
+    $output = (string) $this->builder->build([], [$holiday]);
+
+    expect($output)->toContain('DESCRIPTION:ical.holiday_description|Midsummer Day');
 });
 
 it('falls back to a white flag for an invalid country code', function (): void {

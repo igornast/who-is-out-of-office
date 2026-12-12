@@ -54,7 +54,7 @@ class AppSettingsController extends AbstractController
                 ]);
             }
 
-            $this->addFlash('success', 'Settings updated successfully!');
+            $this->addFlash('success', $this->translator->trans('crud.app_settings.flash.saved', domain: 'admin'));
 
             return $this->redirectToRoute('app_settings');
         }

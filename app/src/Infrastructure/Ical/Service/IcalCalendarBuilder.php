@@ -14,9 +14,14 @@ use Eluceo\iCal\Domain\ValueObject\MultiDay;
 use Eluceo\iCal\Domain\ValueObject\SingleDay;
 use Eluceo\iCal\Presentation\Component;
 use Eluceo\iCal\Presentation\Factory\CalendarFactory;
+use Symfony\Contracts\Translation\TranslatorInterface;
 
 class IcalCalendarBuilder
 {
+    public function __construct(private readonly TranslatorInterface $translator)
+    {
+    }
+
     /**
      * @param list<LeaveRequestDTO>  $leaveRequests
      * @param list<PublicHolidayDTO> $holidays
@@ -79,7 +84,7 @@ class IcalCalendarBuilder
         $events = [];
         foreach ($holidays as $holiday) {
             $summary = sprintf('%s %s', EmojisProvider::getFlagEmojiCode($holiday->countryCode), $holiday->description);
-            $description = sprintf('Public holiday %s', $holiday->description);
+            $description = $this->translator->trans('ical.holiday_description', ['%name%' => $holiday->description]);
 
             $events[] = new Event()
                 ->setSummary($summary)
