@@ -10,11 +10,14 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Authentication\AuthenticationUtils;
+use Symfony\Contracts\Translation\TranslatorInterface;
 
 class LoginController extends AbstractController
 {
-    public function __construct(private readonly OAuthAuthorizeTargetPathValidator $targetPathValidator)
-    {
+    public function __construct(
+        private readonly OAuthAuthorizeTargetPathValidator $targetPathValidator,
+        private readonly TranslatorInterface $translator,
+    ) {
     }
 
     #[Route('/login', name: 'app_login')]
@@ -29,7 +32,7 @@ class LoginController extends AbstractController
         return $this->render('@AppAdmin/page/login.html.twig', [
             'error' => $error,
             'last_username' => $lastUsername,
-            'page_title' => 'Who\'s OOO | Sign In',
+            'page_title' => $this->translator->trans('login.page_title'),
             'csrf_token_intention' => 'authenticate',
             'target_path' => $targetPath,
         ]);

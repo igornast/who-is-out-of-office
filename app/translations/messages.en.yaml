@@ -89,13 +89,17 @@ welcome:
     feature_dark_mode: "Dark mode"
     feature_mobile: "Mobile ready"
     feature_selfhosted: "Self-hosted"
+    supported_by: Supported by
+    supported_by_subtitle: used at fortrabbit
     footer_website: "Project website"
     footer_github: "GitHub"
     footer_docs: "Documentation"
     footer_version: "Who's OOO | Open source leave management"
 
 login:
+    page_title: "Who's OOO | Sign In"
     forgot_password: Forgot your password?
+    username_placeholder: you@company.com
 
 password_reset:
     request:
@@ -124,6 +128,8 @@ invitation:
     subtitle: Set up your profile to get started.
     submit: Create Account
     invalid_link: This invitation link has already been used or is no longer valid. Log in, or reset your password if you've forgotten it.
+    flash:
+        activated: Account activated, please log in.
     field:
         first_name: First Name
         last_name: Last Name
@@ -132,6 +138,9 @@ invitation:
         birth_date_help_without_slack: If you enter a birthdate, your birthday (day and month only) shows under "Time to celebrate" on everyone's dashboard in the days before it.
         password: Password
         password_repeat: Repeat Password
+
+ical:
+    holiday_description: 'Public holiday %name%'
 
 error:
     account_not_active: Your account is not active.

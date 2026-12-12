@@ -206,7 +206,7 @@
 
                 <div class="form-group">
                     <label class="form-label" for="username">{{ _username_label }}</label>
-                    <input type="text" id="username" name="{{ username_parameter|default('_username') }}" class="form-control" value="{{ last_username|default('') }}" required autofocus autocomplete="username" placeholder="you@company.com">
+                    <input type="text" id="username" name="{{ username_parameter|default('_username') }}" class="form-control" value="{{ last_username|default('') }}" required autofocus autocomplete="username" placeholder="{{ 'login.username_placeholder'|trans }}">
                 </div>
 
                 <div class="form-group">

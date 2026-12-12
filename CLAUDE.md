@@ -577,6 +577,7 @@ In Twig templates use the `|trans` filter with the appropriate domain:
 ```twig
 {{ 'dashboard.section.title'|trans(domain: 'admin') }}
 ```
+`tests/Architecture/TemplateTranslationTest.php` fails the build when a Twig template contains literal text or a literal `aria-label`, `title`, `alt` or `placeholder`; brand names and example placeholders are on its allowlist. It does not see literals inside Twig expressions (`{{ ... }}`), JS or PHP, so those still need review.
 
 ## Configuration
 

@@ -157,7 +157,8 @@ it('accepts invitation and redirects to dashboard after valid form submission', 
 
     $response = ($this->controller)('some-token', Request::create('/invitation/some-token', 'POST'));
 
-    expect($response->getStatusCode())->toBe(302);
+    expect($response->getStatusCode())->toBe(302)
+        ->and($this->flashes)->toBe([['success', 'invitation.flash.activated']]);
 });
 
 it('passes the Slack enabled option to the invitation form', function (): void {

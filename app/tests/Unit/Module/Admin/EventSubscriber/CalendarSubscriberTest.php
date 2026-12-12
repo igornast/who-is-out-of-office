@@ -29,7 +29,10 @@ beforeEach(function (): void {
     $this->urlGenerator->allows('generate')->andReturn('/app/dashboard/leave-request/123');
 
     $this->translator = mock(TranslatorInterface::class);
-    $this->translator->allows('trans')->andReturnUsing(fn (string $key) => $key);
+    $this->translator->allows('trans')->andReturnUsing(fn (string $key) => match ($key) {
+        'leave_request.status.approved' => 'Approved',
+        default => $key,
+    });
 
     $this->user = new User(
         id: Uuid::uuid4(),
@@ -89,9 +92,11 @@ it('adds leave request events with enriched extended props', function (): void {
     $this->leaveRequestFacade->expects('getLeaveRequestsForDates')->andReturn([$leaveRequest]);
     $this->userFacade->expects('getUsersWithBirthdaysForDates')->andReturn([]);
     $this->holidayFacade->expects('getHolidayCalendarForCountry')->never();
-
     $event = createSetDataEvent(new DateTime('2026-03-01'), new DateTime('2026-03-31'));
     $this->subscriber->onCalendarSetData($event);
+    $this->translator->shouldHaveReceived('trans')
+        ->once()
+        ->with('leave_request.status.approved', [], 'admin');
 
     $events = $event->getEvents();
     $leaveEvents = array_filter($events, fn ($e) => ($e->getOptions()['extendedProps']['type'] ?? null) === 'leave');
@@ -104,6 +109,7 @@ it('adds leave request events with enriched extended props', function (): void {
         ->and($serialized['end'])->toBe('2026-03-15')
         ->and($options['extendedProps']['type'])->toBe('leave')
         ->and($options['extendedProps']['status'])->toBe('approved')
+        ->and($options['extendedProps']['statusLabel'])->toBe('Approved')
         ->and($options['extendedProps']['leaveTypeName'])->toBe('Vacation')
         ->and($options['extendedProps']['leaveTypeIcon'])->toBe('🏖')
         ->and($options['extendedProps']['employeeName'])->toBe('Jane Smith')

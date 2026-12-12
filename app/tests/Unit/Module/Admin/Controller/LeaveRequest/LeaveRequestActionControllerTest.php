@@ -170,7 +170,11 @@ describe('withdraw', function (): void {
         $response = $this->controller->withdraw(jsonRequest(), $leaveRequest->id->toString());
 
         expect($response->getStatusCode())->toBe(Response::HTTP_OK)
-            ->and(json_decode($response->getContent(), true)['status'])->toBe('withdrawn');
+            ->and(json_decode($response->getContent(), true))
+            ->toMatchArray([
+                'status' => 'withdrawn',
+                'statusLabel' => 'translated:leave_request.status.withdrawn',
+            ]);
     });
 
     it('allows owner to withdraw their approved request', function (): void {
@@ -353,7 +357,11 @@ describe('approve', function (): void {
         $response = $this->controller->approve(jsonRequest(), $leaveRequest->id->toString());
 
         expect($response->getStatusCode())->toBe(Response::HTTP_OK)
-            ->and(json_decode($response->getContent(), true)['status'])->toBe('approved');
+            ->and(json_decode($response->getContent(), true))
+            ->toMatchArray([
+                'status' => 'approved',
+                'statusLabel' => 'translated:leave_request.status.approved',
+            ]);
     });
 
     it('allows admin to approve any request', function (): void {
@@ -425,7 +433,11 @@ describe('reject', function (): void {
         $response = $this->controller->reject(jsonRequest(), $leaveRequest->id->toString());
 
         expect($response->getStatusCode())->toBe(Response::HTTP_OK)
-            ->and(json_decode($response->getContent(), true)['status'])->toBe('rejected');
+            ->and(json_decode($response->getContent(), true))
+            ->toMatchArray([
+                'status' => 'rejected',
+                'statusLabel' => 'translated:leave_request.status.rejected',
+            ]);
     });
 
     it('denies self-rejection', function (): void {
@@ -521,5 +533,31 @@ describe('new', function (): void {
                 ['%from%' => '2025-01-01', '%to%' => '2027-12-31'],
                 'validators',
             ]]);
+    });
+
+    it('flashes the translated success message and redirects to the leave request list', function (): void {
+        $form = mock(FormInterface::class);
+        $form->allows('handleRequest');
+        $form->allows('isSubmitted')->andReturnTrue();
+        $form->allows('isValid')->andReturnTrue();
+        $this->controller->form = $form;
+        $this->controller->leaveType = LeaveRequestTypeDTOFixture::create();
+        $this->controller->startDate = new DateTimeImmutable('2026-06-16');
+        $this->controller->endDate = new DateTimeImmutable('2026-06-18');
+
+        $this->leaveRequestFacade->expects('submit')->once()->withArgs(
+            fn (SubmitLeaveRequestCommand $command): bool => $command->userId === $this->currentUserId->toString()
+                && $command->leaveTypeId === $this->controller->leaveType?->id->toString()
+                && $command->startDate == $this->controller->startDate
+                && $command->endDate == $this->controller->endDate
+                && BalanceLedgerSourceEnum::App === $command->source,
+        );
+        $this->urlGenerator->expects('generate')->with('app_dashboard_app_leave_request_index')->once()->andReturn('/app/leave-requests');
+
+        $response = $this->controller->new(new Request());
+
+        expect($response->getTargetUrl())->toBe('/app/leave-requests')
+            ->and($this->controller->flashes)->toBe(['success' => 'translated:leave_request.new.flash.created'])
+            ->and($this->translatedCalls)->toBe([['leave_request.new.flash.created', [], 'admin']]);
     });
 });
