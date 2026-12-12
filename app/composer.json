@@ -82,6 +82,7 @@
         "symfony/web-profiler-bundle": "8.1.*"
     },
     "config": {
+        "process-timeout": 600,
         "allow-plugins": {
             "pestphp/pest-plugin": true,
             "php-http/discovery": true,
