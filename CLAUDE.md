@@ -429,6 +429,12 @@ Tests override environment values per case with `App\Tests\_fixtures\EnvOverride
 - `user.is_active` was added without a backfill, so pre-existing users may be `0` — run the audit query in `docs/production-deployment.md` ("Upgrading an existing install") before upgrading an existing install
 - Never "fix" this with a data migration that sets `is_active = 1`: it would reactivate accounts deactivated on purpose
 
+#### Login Throttling
+- `main` enables `login_throttling` in `config/packages/security.yaml`: 5 failed or refused attempts per username and IP, and 25 per IP, in each 15-minute window
+- Limiter state lives in `cache.rate_limiter`, the filesystem-backed `cache.app` pool shared by all PHP-FPM workers in the single PHP container. Only failed or refused attempts consume tokens; a successful password sign-in clears the username+IP bucket. Messages are in `translations/security.en.yaml`
+- The 2FA check uses the same buckets. Five wrong codes also block the password step for that email and IP, count toward the per-IP limit, and a throttled 2FA check still displays "invalid code"
+- `reset-test-db` clears the limiter pool before each test run. `just pest-file` and IDE test runs skip that reset, so repeated runs within 15 minutes can trip the limiter; run `just db-reset-test` first
+
 #### Two-Factor Authentication (2FA)
 - Built on `scheb/2fa-bundle` with TOTP + backup codes (user opt-in)
 - TOTP secret stored **encrypted at rest** via `TotpSecretEncryptor` (libsodium AEAD — `sodium_crypto_secretbox`)

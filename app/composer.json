@@ -159,7 +159,8 @@
             "php bin/console doctrine:database:drop --if-exists --force --env=test",
             "php bin/console doctrine:database:create --env=test",
             "php bin/console doctrine:schema:update --force --env=test",
-            "php bin/console doctrine:fixtures:load --no-interaction --env=test"
+            "php bin/console doctrine:fixtures:load --no-interaction --env=test",
+            "php bin/console cache:pool:clear cache.rate_limiter --env=test"
         ]
     },
     "conflict": {
