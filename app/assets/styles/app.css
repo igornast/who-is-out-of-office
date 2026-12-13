@@ -207,6 +207,7 @@ html.dark {
     --gray-300: var(--border);
     --gray-800: var(--text-secondary);
     --gray-900: var(--text-primary);
+    --badge-secondary-color: var(--text-secondary);
 }
 
 /* Smooth theme transition */
