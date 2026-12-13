@@ -12,6 +12,11 @@ enum LeaveRequestStatusEnum: string
     case Cancelled = 'cancelled';
     case Withdrawn = 'withdrawn';
 
+    public function labelKey(): string
+    {
+        return sprintf('leave_request.status.%s', $this->value);
+    }
+
     /**
      * @return array<string, LeaveRequestStatusEnum>
      */

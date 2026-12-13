@@ -145,7 +145,7 @@
                                         {% if userDto.contractStartedAt %}
                                             {% set years = "now"|date("Y") - userDto.contractStartedAt|date("Y") %}
                                             {% if years > 0 %}
-                                                <small class="d-block text-meta">{{ years }}y</small>
+                                                <small class="d-block text-meta">{{ 'dashboard.work_anniversaries.years_short'|trans({'%count%': years}, 'admin') }}</small>
                                             {% endif %}
                                         {% endif %}
                                     </div>
@@ -167,7 +167,7 @@
                     </div>
                     <div class="card-body card-body-padded">
                         <div class="text-secondary-sm">
-                            Slack Member ID: {{ user.slackIntegration.slackMemberId }}
+                            {{ 'dashboard.slack.member_id'|trans({'%id%': user.slackIntegration.slackMemberId}, 'admin') }}
                         </div>
                     </div>
                 </div>

@@ -118,7 +118,9 @@ it('auto config (null/null) includes holiday events for user holiday calendar co
         $response = $this->client->getResponse();
 
         expect($response->getStatusCode())->toBe(200)
-            ->and($response->getContent())->toContain('In-window German holiday');
+            ->and($response->getContent())
+            ->toContain('In-window German holiday')
+            ->toContain('Public holiday In-window German holiday');
     } finally {
         $this->em->remove($holiday);
         $this->em->flush();

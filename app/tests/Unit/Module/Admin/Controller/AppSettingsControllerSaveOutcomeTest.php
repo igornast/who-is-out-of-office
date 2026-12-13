@@ -62,7 +62,10 @@ it('flashes success and redirects when the settings write succeeds', function ()
     $logger = mock(LoggerInterface::class);
     $logger->expects('error')->never();
     $translator = mock(TranslatorInterface::class);
-    $translator->expects('trans')->never();
+    $translator->expects('trans')
+        ->once()
+        ->with('crud.app_settings.flash.saved', [], 'admin')
+        ->andReturn('Saved text');
 
     $controller = new SaveOutcomeTestableAppSettingsController(
         settingFilename: '/tmp/app_setting.yaml',
@@ -76,5 +79,5 @@ it('flashes success and redirects when the settings write succeeds', function ()
     $response = $controller(new Request());
 
     expect($response->getStatusCode())->toBe(302)
-        ->and($controller->flashes)->toBe(['success' => 'Settings updated successfully!']);
+        ->and($controller->flashes)->toBe(['success' => 'Saved text']);
 });

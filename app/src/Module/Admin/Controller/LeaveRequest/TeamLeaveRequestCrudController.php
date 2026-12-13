@@ -39,6 +39,7 @@ use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
+use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
  * @extends AppAbstractCrudController<LeaveRequest>
@@ -51,6 +52,7 @@ class TeamLeaveRequestCrudController extends AppAbstractCrudController
         private readonly UrlGeneratorInterface $urlGenerator,
         private readonly CsrfTokenManagerInterface $csrfTokenManager,
         private readonly LeaveRequestFacadeInterface $leaveRequestFacade,
+        private readonly TranslatorInterface $translator,
     ) {
     }
 
@@ -253,7 +255,11 @@ class TeamLeaveRequestCrudController extends AppAbstractCrudController
             ++$processed;
         }
 
-        $this->addFlash('success', sprintf('%d leave request(s) %s.', $processed, $newStatus->value));
+        $this->addFlash('success', $this->translator->trans(
+            sprintf('crud.team_leave_requests.batch.flash.%s', $newStatus->value),
+            ['%count%' => $processed],
+            'admin',
+        ));
 
         return $this->redirectToIndex();
     }

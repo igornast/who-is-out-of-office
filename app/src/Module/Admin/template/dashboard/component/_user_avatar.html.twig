@@ -13,7 +13,7 @@
             <a href="{{ url('app_dashboard_app_users_detail', {'entityId': userDto.id}) }}"
                class="p-0 align-content-center">
                 <img src="{{ src }}" class="avatar-img"
-                     alt="{{ userDto.firstName }} {{ userDto.lastName }} avatar"/>
+                     alt="{{ 'dashboard.avatar_alt'|trans({'%first_name%': userDto.firstName, '%last_name%': userDto.lastName}, 'admin') }}"/>
             </a>
         {% else %}
             {% set _color_idx = (userDto.firstName ~ userDto.lastName)|length % 6 %}

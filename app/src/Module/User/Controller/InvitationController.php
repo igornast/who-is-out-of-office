@@ -53,7 +53,7 @@ class InvitationController extends AbstractController
 
             $this->userFacade->acceptUserInvitation($invitationRequestDTO, $invitationDTO);
 
-            $this->addFlash('success', 'Account activated, please log in.');
+            $this->addFlash('success', $this->translator->trans('invitation.flash.activated'));
 
             return $this->redirectToRoute('app_dashboard');
         }

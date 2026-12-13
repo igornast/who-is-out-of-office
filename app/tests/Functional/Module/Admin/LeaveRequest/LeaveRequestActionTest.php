@@ -169,6 +169,7 @@ it('allows manager to approve direct report pending request', function (): void 
     $data = json_decode($response->getContent(), true);
     expect($data['success'])->toBeTrue()
         ->and($data['status'])->toBe('approved')
+        ->and($data['statusLabel'])->toBe('Approved')
         ->and($data['message'])->toBe('Leave request approved.');
 
     $this->em->clear();
@@ -193,6 +194,7 @@ it('allows admin to reject a pending request', function (): void {
     $data = json_decode($response->getContent(), true);
     expect($data['success'])->toBeTrue()
         ->and($data['status'])->toBe('rejected')
+        ->and($data['statusLabel'])->toBe('Rejected')
         ->and($data['message'])->toBe('Leave request rejected.');
 
     $this->em->clear();
@@ -518,6 +520,7 @@ it('allows user to withdraw own approved request', function (): void {
     $data = json_decode($response->getContent(), true);
     expect($data['success'])->toBeTrue()
         ->and($data['status'])->toBe('withdrawn')
+        ->and($data['statusLabel'])->toBe('Withdrawn')
         ->and($data['message'])->toBe('Leave request withdrawn.');
 
     $this->em->clear();

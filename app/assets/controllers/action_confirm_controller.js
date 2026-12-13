@@ -87,17 +87,17 @@ export default class extends Controller {
                         this._showToast(data.message, 'success');
                         setTimeout(() => window.location.reload(), 600);
                     } else {
-                        this._updateRow(row, data.status);
+                        this._updateRow(row, data.status, data.statusLabel);
                         this._showToast(data.message, 'success');
                     }
                 } else {
                     this._setLoading(btn, row, false);
-                    this._showToast(data.message || 'Something went wrong.', 'error');
+                    this._showToast(data.message || this.element.dataset.errorGeneric || 'Something went wrong.', 'error');
                 }
             })
             .catch(() => {
                 this._setLoading(btn, row, false);
-                this._showToast('Network error. Please try again.', 'error');
+                this._showToast(this.element.dataset.errorNetwork || 'Network error. Please try again.', 'error');
             });
 
         this._pendingAction = null;
@@ -114,13 +114,13 @@ export default class extends Controller {
         }
     }
 
-    _updateRow(row, status) {
+    _updateRow(row, status, statusLabel) {
         if (!row) return;
 
         const badge = row.querySelector('.status-badge');
         if (badge) {
             badge.className = 'status-badge status-' + status;
-            badge.textContent = status.charAt(0).toUpperCase() + status.slice(1);
+            badge.textContent = statusLabel || status.charAt(0).toUpperCase() + status.slice(1);
         }
 
         row.querySelectorAll('[data-lr-action]').forEach(el => el.remove());

@@ -28,7 +28,7 @@
                 </div>
                 <div class="settings-card-body" style="text-align: center;">
                     <div style="margin-bottom: 16px;">
-                        <img src="{{ qrCodeDataUri }}" alt="QR Code" style="border-radius: var(--radius-md); border: 1px solid var(--border-light);">
+                        <img src="{{ qrCodeDataUri }}" alt="{{ 'settings.two_factor.setup.step1.qr_alt'|trans(domain='admin') }}" style="border-radius: var(--radius-md); border: 1px solid var(--border-light);">
                     </div>
                     <div style="margin-bottom: 8px; font-size: 12px; color: var(--text-tertiary);">
                         {{ 'settings.two_factor.setup.step1.manual_entry'|trans(domain='admin') }}

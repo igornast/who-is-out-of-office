@@ -124,6 +124,7 @@ class CalendarSubscriber implements EventSubscriberInterface
                 'extendedProps' => [
                     'type' => 'leave',
                     'status' => $dto->status->value,
+                    'statusLabel' => $this->translator->trans($dto->status->labelKey(), domain: 'admin'),
                     'leaveTypeName' => $leaveTypeDTO->name,
                     'leaveTypeIcon' => $leaveTypeDTO->icon,
                     'employeeName' => sprintf('%s %s', $dto->user->firstName, $dto->user->lastName),

@@ -56,11 +56,11 @@
                                     {% endif %}
                                 </td>
                                 <td>
-                                    {{ leaveRequestDto.workDays }} {{ leaveRequestDto.workDays == 1 ? 'day' : 'days' }}
+                                    {{ 'dashboard.recent_requests.duration'|trans({'%count%': leaveRequestDto.workDays}, 'admin') }}
                                 </td>
                                 <td>
                                     <span class="status-badge status-{{ leaveRequestDto.status.value }}">
-                                        {{ leaveRequestDto.status.value|capitalize }}
+                                        {{ leaveRequestDto.status.labelKey()|trans(domain: 'admin') }}
                                     </span>
                                 </td>
                                 <td>
@@ -115,7 +115,7 @@
                                 </div>
                                 <span class="m-request-name">{{ userDto.firstName }} {{ userDto.lastName }}</span>
                                 <span class="status-badge status-{{ leaveRequestDto.status.value }}">
-                                    {{ leaveRequestDto.status.value|capitalize }}
+                                    {{ leaveRequestDto.status.labelKey()|trans(domain: 'admin') }}
                                 </span>
                             </div>
                             <div class="m-request-bottom">
@@ -130,7 +130,7 @@
                                     {% endif %}
                                 </span>
                                 <span class="m-request-sep">&middot;</span>
-                                <span>{{ leaveRequestDto.workDays }}d</span>
+                                <span>{{ 'dashboard.recent_requests.duration_short'|trans({'%count%': leaveRequestDto.workDays}, 'admin') }}</span>
                             </div>
                         </a>
                         {% if is_admin or is_manager %}
