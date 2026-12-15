@@ -220,7 +220,7 @@ calendar:
         button: "Customize what's in this feed"
         modal:
             title: Customize calendar subscription
-            hint: Leave both sections on auto to always show your current team and your country's holidays.
+            hint: Leave both sections on auto to always show your current team, plus holidays for your country and your team's countries.
         section:
             team: Team members
             holidays: Holiday calendars
@@ -232,7 +232,7 @@ calendar:
             auto_note: Following your team automatically. Edit anything to switch to Custom.
         holidays:
             empty_hint: No holiday calendars are available for you or your teammates' countries yet.
-            auto_note: Following your country's holidays automatically.
+            auto_note: Following holidays for your country and your team's countries automatically.
         action:
             save: Save
             cancel: Cancel
