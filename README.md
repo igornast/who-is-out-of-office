@@ -21,7 +21,15 @@ Slack status while they're away.
 
 Public holiday calendars handle regional holidays too, so a team split across Bavaria and
 Berlin gets the right days off. Every user gets a personal iCal feed, email notifications, and
-optional two-factor authentication with TOTP and backup codes.
+optional two-factor authentication with TOTP and backup codes. Password logins are throttled:
+five failed attempts for the same email and IP block further tries for up to 15 minutes.
+
+Every change to a leave balance is recorded, so nobody has to guess where their days went.
+Employees see their own entries under Balance History, managers can check their direct reports,
+and an admin who adjusts a balance by hand has to give a reason.
+
+Once an admin turns on the built-in [MCP endpoint](#mcp-and-ai-clients), you can also check your
+balance or request leave from an AI client such as Claude Code.
 
 ## Quick start
 
@@ -80,6 +88,7 @@ stored in a YAML file. On the Docker production stack that file lives on a share
 | `leave_request.min_notice_days` | Minimum notice for a leave request, in days (0 means no minimum) |
 | `leave_request.max_consecutive_days` | Maximum consecutive days per request (0 means unlimited) |
 | `notification.skip_weekend_holidays` | Leave public holidays that fall on a weekend out of notifications |
+| `mcp.enabled` | Let AI clients connect through MCP and OAuth (off by default) |
 | `slack.status_sync_enabled` | Turn Slack status sync on or off |
 | `slack.weekly_digest_day`, `slack.weekly_digest_time`, `slack.weekly_digest_timezone` | When the Slack weekly digest is posted |
 | `organization.name` | Your organization's display name |
@@ -106,6 +115,9 @@ php app/bin/console app:holiday:import DE Germany <year>
 ```
 
 Here, `<year>` is the current or the next year.
+
+On 1 January the worker syncs every active calendar for the new year, so you don't have to
+remember it. If people book leave for next year before that, sync next year by hand.
 
 ## Frontend and assets
 
@@ -177,7 +189,7 @@ get a direct message from the bot when their request is approved or rejected.
 ### Weekly digest
 
 The `slack:weekly_digest` command posts a summary for the current week: who is out (leave and
-public holidays), birthdays and work anniversaries. If there isn'thing to report, it posts a
+public holidays), birthdays and work anniversaries. If there is nothing to report, it posts a
 short message saying so.
 
 Admins set the day, time and timezone under App Settings. The job runs on its own Symfony
@@ -290,7 +302,7 @@ the signed-in user's balance and leave, submit a request, or withdraw one. OAuth
 and access to the user's own requests.
 
 MCP is disabled until an administrator enables it in App Settings. After that, users can open
-Connected apps and copy the command for their client. The
+Connected Apps and copy the command for their client. The
 [MCP module README](app/src/Module/Mcp/README.md),
 [OAuth module README](app/src/Module/OAuth/README.md), and the production guide's [Connecting MCP
 clients](docs/production-deployment.md#connecting-mcp-clients) section explain the setup, including
