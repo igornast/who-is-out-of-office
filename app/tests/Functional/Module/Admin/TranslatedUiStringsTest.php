@@ -161,6 +161,25 @@ it('renders the modal close labels in English', function (): void {
         ->and($profile->filter('#calendarCustomizeModal .btn-close')->attr('aria-label'))->toBe('Close');
 });
 
+it('says that Auto holidays cover the countries of the user and the team', function (): void {
+    $ownCountryCode = $this->admin->holidayCalendar->countryCode;
+    $this->client->loginUser($this->admin);
+
+    $this->client->request('GET', '/app/api/user/calendar/customize');
+    $config = json_decode($this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
+    $countryCodes = array_unique(array_column($config['candidateHolidayCalendars'], 'countryCode'));
+
+    $profile = $this->client->request('GET', '/app/user/profile');
+
+    expect($config['selectedHolidayCalendarIds'])->toBeNull()
+        ->and($countryCodes)->toContain($ownCountryCode)
+        ->and(count($countryCodes))->toBeGreaterThan(1)
+        ->and($profile->filter('#calendarCustomizeModal .modal-body > p')->text())
+        ->toBe("Leave both sections on auto to always show your current team, plus holidays for your country and your team's countries.")
+        ->and($profile->filter('#calendarCustomizeHolidayNote')->text())
+        ->toBe("Following holidays for your country and your team's countries automatically.");
+});
+
 it('renders the QR code alt text in English', function (): void {
     $this->client->loginUser($this->admin);
     $crawler = $this->client->request('GET', '/app/settings/two-factor/setup');
