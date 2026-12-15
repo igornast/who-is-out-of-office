@@ -131,29 +131,6 @@ class PublicHolidayCalendarRepository extends ServiceEntityRepository implements
         $entityManager->flush();
     }
 
-    public function delete(string $calendarId): void
-    {
-        $entityManager = $this->getEntityManager();
-        $calendar = $entityManager->find(HolidayCalendar::class, Uuid::fromString($calendarId));
-
-        if (null === $calendar) {
-            throw new \RuntimeException(sprintf('Holiday calendar %s not found', $calendarId));
-        }
-
-        $entityManager->remove($calendar);
-        $entityManager->flush();
-    }
-
-    public function hasAssignedUsers(string $calendarId): bool
-    {
-        $count = (int) $this->getEntityManager()
-            ->createQuery('SELECT COUNT(u.id) FROM App\Infrastructure\Doctrine\Entity\User u WHERE u.holidayCalendar = :calendarId')
-            ->setParameter('calendarId', Uuid::fromString($calendarId))
-            ->getSingleScalarResult();
-
-        return $count > 0;
-    }
-
     /**
      * @param list<string> $countryCodes
      *

@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use App\Module\Holiday\HolidayFacade;
-use App\Module\Holiday\UseCase\Command\DeleteCalendarCommandHandler;
 use App\Module\Holiday\UseCase\Command\SyncAllActiveCalendarsCommandHandler;
 use App\Module\Holiday\UseCase\Command\SyncCalendarCommandHandler;
 use App\Module\Holiday\UseCase\Command\ToggleCalendarActiveCommandHandler;
@@ -27,7 +26,6 @@ beforeEach(function (): void {
     $this->toggleCalendarActiveHandler = mock(ToggleCalendarActiveCommandHandler::class);
     $this->syncCalendarHandler = mock(SyncCalendarCommandHandler::class);
     $this->syncAllActiveCalendarsHandler = mock(SyncAllActiveCalendarsCommandHandler::class);
-    $this->deleteCalendarHandler = mock(DeleteCalendarCommandHandler::class);
     $this->subdivisionsHandler = mock(GetSubdivisionsGroupedByCalendarQueryHandler::class);
     $this->activeCalendarsHandler = mock(GetActiveCalendarsForCountryCodesQueryHandler::class);
     $this->holidaysForCalendarsHandler = mock(GetHolidaysForCalendarsBetweenQueryHandler::class);
@@ -41,7 +39,6 @@ beforeEach(function (): void {
         toggleCalendarActiveHandler: $this->toggleCalendarActiveHandler,
         syncCalendarHandler: $this->syncCalendarHandler,
         syncAllActiveCalendarsHandler: $this->syncAllActiveCalendarsHandler,
-        deleteCalendarHandler: $this->deleteCalendarHandler,
         subdivisionsHandler: $this->subdivisionsHandler,
         activeCalendarsHandler: $this->activeCalendarsHandler,
         holidaysForCalendarsHandler: $this->holidaysForCalendarsHandler,
@@ -154,17 +151,6 @@ it('calls handler to sync all active calendars', function () {
         ->with(2026);
 
     $this->facade->syncAllActiveCalendars(2026);
-});
-
-it('calls handler to delete calendar', function () {
-    $calendarId = Uuid::uuid4()->toString();
-
-    $this->deleteCalendarHandler
-        ->expects('handle')
-        ->once()
-        ->with($calendarId);
-
-    $this->facade->deleteCalendar($calendarId);
 });
 
 it('calls handler to get subdivisions grouped by calendar', function () {

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Module\Holiday;
 
-use App\Module\Holiday\UseCase\Command\DeleteCalendarCommandHandler;
 use App\Module\Holiday\UseCase\Command\SyncAllActiveCalendarsCommandHandler;
 use App\Module\Holiday\UseCase\Command\SyncCalendarCommandHandler;
 use App\Module\Holiday\UseCase\Command\ToggleCalendarActiveCommandHandler;
@@ -31,7 +30,6 @@ final class HolidayFacade implements HolidayFacadeInterface
         private readonly ToggleCalendarActiveCommandHandler $toggleCalendarActiveHandler,
         private readonly SyncCalendarCommandHandler $syncCalendarHandler,
         private readonly SyncAllActiveCalendarsCommandHandler $syncAllActiveCalendarsHandler,
-        private readonly DeleteCalendarCommandHandler $deleteCalendarHandler,
         private readonly GetSubdivisionsGroupedByCalendarQueryHandler $subdivisionsHandler,
         private readonly GetActiveCalendarsForCountryCodesQueryHandler $activeCalendarsHandler,
         private readonly GetHolidaysForCalendarsBetweenQueryHandler $holidaysForCalendarsHandler,
@@ -87,11 +85,6 @@ final class HolidayFacade implements HolidayFacadeInterface
     public function syncAllActiveCalendars(int $year): void
     {
         $this->syncAllActiveCalendarsHandler->handle($year);
-    }
-
-    public function deleteCalendar(string $calendarId): void
-    {
-        $this->deleteCalendarHandler->handle($calendarId);
     }
 
     /**

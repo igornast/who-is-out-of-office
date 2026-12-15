@@ -26,9 +26,10 @@ beforeEach(function (): void {
 });
 
 afterEach(function (): void {
-    $calendar = $this->repository->findByCountryCode('ZX');
+    $calendar = $this->repository->findOneBy(['countryCode' => 'ZX']);
     if (null !== $calendar) {
-        $this->repository->delete($calendar->id->toString());
+        $this->entityManager->remove($calendar);
+        $this->entityManager->flush();
     }
 
     static::ensureKernelShutdown();

@@ -52,14 +52,12 @@ beforeEach(function (): void {
 });
 
 afterEach(function (): void {
-    $this->entityManager->clear();
-    $repository = static::getContainer()->get(PublicHolidayCalendarRepository::class);
-    foreach (['ZX', 'ZY'] as $countryCode) {
-        $calendar = $repository->findByCountryCode($countryCode);
-        if (null !== $calendar) {
-            $repository->delete($calendar->id->toString());
-        }
+    $entityManager = static::getContainer()->get(EntityManagerInterface::class);
+    $entityManager->clear();
+    foreach ($entityManager->getRepository(HolidayCalendar::class)->findBy(['countryCode' => ['ZX', 'ZY']]) as $calendar) {
+        $entityManager->remove($calendar);
     }
+    $entityManager->flush();
 });
 
 dataset('unallowedSyncYears', function (): array {

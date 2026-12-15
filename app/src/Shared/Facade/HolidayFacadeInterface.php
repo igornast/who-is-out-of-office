@@ -36,8 +36,6 @@ interface HolidayFacadeInterface
 
     public function syncAllActiveCalendars(int $year): void;
 
-    public function deleteCalendar(string $calendarId): void;
-
     /**
      * @return array<string, string[]> Map of calendar ID to sorted subdivision codes
      */
