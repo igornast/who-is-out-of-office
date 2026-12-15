@@ -2,6 +2,12 @@
 
 declare(strict_types=1);
 
+use App\Infrastructure\Doctrine\Entity\User;
+use App\Shared\DTO\CalendarSubscription\CalendarSubscriptionCandidateDTO;
+use App\Shared\Facade\UserFacadeInterface;
+use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Component\Panther\Client;
+
 /*
  * Real-browser test for the redesigned "Customize calendar subscription" modal.
  *
@@ -19,6 +25,78 @@ declare(strict_types=1);
  */
 beforeEach(function (): void {
     static::bootKernel();
+    $this->em = static::getContainer()->get(EntityManagerInterface::class);
+    $this->admin = $this->em->getRepository(User::class)->findOneBy(['email' => 'admin@whoisooo.app']);
+    $this->admin->calendarSubscriptionTeamMemberIds = null;
+    $this->em->flush();
+
+    $this->adminConfig = static::getContainer()->get(UserFacadeInterface::class)
+        ->getCalendarSubscriptionConfig($this->admin->id->toString());
+    $this->autoFeedIds = array_map(
+        fn (CalendarSubscriptionCandidateDTO $candidate): string => $candidate->id,
+        $this->adminConfig->candidateTeamMembers,
+    );
+});
+
+function openCalendarCustomizeModal(Client $client): void
+{
+    $client->request('GET', '/app/user/profile');
+    $client->waitFor('button[data-bs-target="#calendarCustomizeModal"]');
+    $client->executeScript("document.querySelector('button[data-bs-target=\"#calendarCustomizeModal\"]').click();");
+    $client->waitForVisibility('#calendarCustomizeSections');
+}
+
+/**
+ * @return list<string>
+ */
+function tickedTeamMemberIdsWithAllManagersExpanded(Client $client): array
+{
+    return $client->executeScript(<<<'JS'
+        const list = document.getElementById('calendarCustomizeTeamList');
+        const nextCollapsed = () => list.querySelector('[data-action="toggle-expand"][aria-expanded="false"]');
+        for (let button = nextCollapsed(); button; button = nextCollapsed()) { button.click(); }
+        return Array.from(list.querySelectorAll('input[data-action="toggle-member"]:checked'), (input) => input.dataset.id);
+        JS);
+}
+
+it('ticks everyone the Auto feed includes, on load and after pressing Auto again', function (): void {
+    expect(array_column($this->adminConfig->candidateTeamMembers, 'email'))
+        ->toContain('sofia.bergstrom@whoisooo.app');
+
+    $client = createPantherClient();
+    loginUserWithLoginForm($client, 'admin@whoisooo.app', '123');
+    openCalendarCustomizeModal($client);
+
+    expect(tickedTeamMemberIdsWithAllManagersExpanded($client))
+        ->toEqualCanonicalizing($this->autoFeedIds);
+
+    $client->executeScript("document.querySelector('input[data-action=\"toggle-include-all\"]:checked').click();");
+    expect((bool) $client->executeScript(
+        "return document.querySelector('.cc-seg button[data-section=\"team\"][data-mode=\"custom\"]').classList.contains('is-on');"
+    ))->toBeTrue();
+
+    $client->executeScript("document.querySelector('.cc-seg button[data-section=\"team\"][data-mode=\"auto\"]').click();");
+    expect(tickedTeamMemberIdsWithAllManagersExpanded($client))
+        ->toEqualCanonicalizing($this->autoFeedIds);
+});
+
+it('keeps everyone from the Auto feed when the team section is switched to Custom and saved', function (): void {
+    $client = createPantherClient();
+    loginUserWithLoginForm($client, 'admin@whoisooo.app', '123');
+    openCalendarCustomizeModal($client);
+
+    $client->executeScript("document.querySelector('.cc-seg button[data-section=\"team\"][data-mode=\"custom\"]').click();");
+    $client->executeScript("document.getElementById('calendarCustomizeSaveBtn').click();");
+    $client->wait(10)->until(static fn (): bool => (bool) $client->executeScript(
+        "return !document.getElementById('calendarCustomizeSuccess').classList.contains('d-none');"
+    ));
+
+    $em = static::getContainer()->get(EntityManagerInterface::class);
+    $em->clear();
+    $storedAdmin = $em->getRepository(User::class)->findOneBy(['email' => 'admin@whoisooo.app']);
+
+    expect($storedAdmin->calendarSubscriptionTeamMemberIds)
+        ->toEqualCanonicalizing($this->autoFeedIds);
 });
 
 it('renders avatars and a working Auto/Custom toggle with the auto note', function (): void {
@@ -137,6 +215,9 @@ it('drives the My team master checkbox with indeterminate state, then collapses 
 });
 
 it('lets an admin expand a sub-manager inside My team and include that sub-team, persisted across reload', function (): void {
+    $this->admin->calendarSubscriptionTeamMemberIds = $this->adminConfig->myTeamMemberIds;
+    $this->em->flush();
+
     // Hans Mueller (admin@whoisooo.app) directly manages two sub-managers — Petra (user_2)
     // and Robert (user_11) — so the My team group exposes two expandable rows. The first by
     // name order (Kwame, Mei, Petra, Robert) is Petra, who herself manages two sub-managers
@@ -170,7 +251,7 @@ it('lets an admin expand a sub-manager inside My team and include that sub-team,
     );
     expect($subReportTotal)->toBe(2);
 
-    // Auto = your own team only, so the sub-team (grandchildren) starts unselected.
+    // The saved Custom list has only direct reports, so the sub-team starts unticked.
     $subCheckedBefore = (int) $client->executeScript(
         "const m = document.querySelector('#calendarCustomizeMyTeamChildren [data-action=\"toggle-include-all\"]');"
         ."return m.closest('.cc-kids').querySelectorAll('input[data-action=\"toggle-member\"]:checked').length;"
