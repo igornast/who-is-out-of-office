@@ -13,7 +13,7 @@ class CalendarSubscriptionConfigDTO
      * @param list<PublicHolidayCalendarDTO>         $candidateHolidayCalendars
      * @param list<string>                           $topLevelTeamMemberIds      ids the UI should render at the root of the team list (peers, manager, direct reports)
      * @param list<string>                           $myTeamMemberIds            the current user's direct reports (teammates whose managerId === currentUserId); may be empty
-     * @param list<string>|null                      $selectedTeamMemberIds      null = auto (use top-level set)
+     * @param list<string>|null                      $selectedTeamMemberIds      null = auto (use all candidates)
      * @param list<string>|null                      $selectedHolidayCalendarIds null = auto (use all candidates)
      */
     public function __construct(

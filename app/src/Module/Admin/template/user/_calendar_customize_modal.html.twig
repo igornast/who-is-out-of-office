@@ -325,7 +325,7 @@
             if (on) state.teamSelected.add(id); else state.teamSelected.delete(id);
         }
 
-        function defaultTeamSelection() { return new Set(state.topLevelTeamIds); }
+        function defaultTeamSelection() { return new Set(state.candidates.team.map((c) => c.id)); }
         function defaultHolidaySelection() { return new Set(state.candidates.holidays.map((h) => h.id)); }
 
         teamList.addEventListener('click', (evt) => {
