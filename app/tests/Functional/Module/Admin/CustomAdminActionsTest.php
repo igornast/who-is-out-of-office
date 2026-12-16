@@ -6,10 +6,13 @@ use App\Infrastructure\Doctrine\Entity\HolidayCalendar;
 use App\Infrastructure\Doctrine\Entity\LeaveRequest;
 use App\Infrastructure\Doctrine\Entity\LeaveRequestType;
 use App\Infrastructure\Doctrine\Entity\User;
+use App\Infrastructure\Email\Message\LeaveRequestEmailType;
+use App\Infrastructure\Email\Message\SendLeaveRequestEmailMessage;
 use App\Shared\Enum\LeaveRequestStatusEnum;
 use Doctrine\ORM\EntityManagerInterface;
 use Ramsey\Uuid\Uuid;
 use Symfony\Component\DomCrawler\Crawler;
+use Symfony\Component\Messenger\Envelope;
 
 beforeEach(function (): void {
     $this->client = static::createClient();
@@ -139,3 +142,50 @@ it('allows a manager to reject a selected team request with the rendered batch t
     $this->em->clear();
     expect($this->em->find(LeaveRequest::class, $this->pendingRequest->id)->status)->toBe(LeaveRequestStatusEnum::Rejected);
 });
+
+it('queues a decision email only for the request changed by a batch', function (
+    string $action,
+    LeaveRequestStatusEnum $expectedStatus,
+    LeaveRequestEmailType $expectedType,
+): void {
+    $alreadyDecided = new LeaveRequest(
+        id: Uuid::uuid4(),
+        user: $this->regularUser,
+        status: LeaveRequestStatusEnum::Approved,
+        leaveType: $this->pendingRequest->leaveType,
+        startDate: new DateTimeImmutable('+40 days'),
+        endDate: new DateTimeImmutable('+44 days'),
+        workDays: 5,
+        approvedBy: $this->manager,
+    );
+    $this->em->persist($alreadyDecided);
+    $this->em->flush();
+
+    $this->client->loginUser($this->manager);
+    $crawler = $this->client->request('GET', '/app/dashboard/team/leave-requests');
+    $form = batchActionForm($crawler, $action, $this->pendingRequest->id->toString());
+
+    $this->client->request('POST', $form['_url'], [
+        'batchActionName' => $form['batchActionName'],
+        'batchActionEntityIds' => [$this->pendingRequest->id->toString(), $alreadyDecided->id->toString()],
+        'entityFqcn' => $form['entityFqcn'],
+        'batchActionCsrfToken' => $form['batchActionCsrfToken'],
+    ]);
+
+    $messages = array_map(
+        fn (Envelope $envelope): object => $envelope->getMessage(),
+        static::getContainer()->get('messenger.transport.async')->getSent(),
+    );
+    $this->em->clear();
+
+    expect($this->em->find(LeaveRequest::class, $this->pendingRequest->id)->status)->toBe($expectedStatus)
+        ->and($messages)->toHaveCount(1)
+        ->and($messages[0])->toBeInstanceOf(SendLeaveRequestEmailMessage::class)
+        ->and($messages[0]->type)->toBe($expectedType)
+        ->and($messages[0]->leaveRequestDTO->id->toString())->toBe($this->pendingRequest->id->toString())
+        ->and($messages[0]->leaveRequestDTO->user->email)->toBe('user@whoisooo.app')
+        ->and($messages[0]->leaveRequestDTO->approvedBy->id)->toBe($this->manager->id->toString());
+})->with([
+    'approve' => ['batch-approve', LeaveRequestStatusEnum::Approved, LeaveRequestEmailType::Approved],
+    'reject' => ['batch-reject', LeaveRequestStatusEnum::Rejected, LeaveRequestEmailType::Rejected],
+]);

@@ -41,8 +41,8 @@ Email/
 |---|---|---|
 | **Invitation** | New user | Admin creates a user via CRUD (`CreateInvitationForNewUserSubscriber`) |
 | **Pending Approval** | Employee | New leave request submitted (`LeaveRequestSavedEvent`) |
-| **Approved** | Employee | Manager approves via UI, Slack, or auto-approve |
-| **Rejected** | Employee | Manager rejects via UI or Slack |
+| **Approved** | Employee | Manager approves via UI (single or batch), Slack, or auto-approve |
+| **Rejected** | Employee | Manager rejects via UI (single or batch) or Slack |
 | **Withdrawn** | Employee | `WithdrawLeaveRequestCommandHandler` sends after an employee withdraws through the UI or MCP |
 
 ## Async Dispatch Flow
@@ -66,7 +66,7 @@ Leave request status changes trigger email notifications from multiple entry poi
 flowchart TD
     subgraph Triggers
         EV[LeaveRequestSavedEvent]
-        UI[LeaveRequestActionController]
+        UI[LeaveRequestDecisionService<br/>single and batch]
         WH[WithdrawLeaveRequestCommandHandler<br/>UI and MCP]
         SL[PostInteractiveRequestController]
         AA[LeaveRequestAutoApprovedMessageHandler]

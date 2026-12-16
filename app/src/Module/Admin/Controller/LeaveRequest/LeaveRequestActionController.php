@@ -7,16 +7,15 @@ namespace App\Module\Admin\Controller\LeaveRequest;
 use App\Infrastructure\Doctrine\Entity\User;
 use App\Module\Admin\DTO\NewLeaveRequestDTO;
 use App\Module\Admin\Form\NewLeaveRequestFormType;
+use App\Module\Admin\Service\LeaveRequestDecisionService;
 use App\Shared\DTO\LeaveRequest\LeaveRequestDTO;
 use App\Shared\DTO\UserDTO;
-use App\Shared\Enum\BalanceLedgerSourceEnum;
 use App\Shared\Enum\LeaveRequestPermission;
 use App\Shared\Enum\LeaveRequestStatusEnum;
 use App\Shared\Exception\InsufficientLeaveBalanceException;
 use App\Shared\Exception\LeaveRequestSubmissionRejectedException;
 use App\Shared\Exception\LeaveRequestWithdrawalRejectedException;
 use App\Shared\Enum\LeaveRequestSubmissionViolationEnum;
-use App\Shared\Facade\EmailFacadeInterface;
 use App\Shared\Facade\LeaveRequestFacadeInterface;
 use App\Shared\Handler\LeaveRequest\Command\SubmitLeaveRequestCommand;
 use App\Shared\Handler\LeaveRequest\Command\WithdrawLeaveRequestCommand;
@@ -42,7 +41,7 @@ class LeaveRequestActionController extends AbstractController
         private readonly UrlGeneratorInterface $urlGenerator,
         private readonly LeaveRequestFacadeInterface $leaveRequestFacade,
         private readonly TranslatorInterface $translator,
-        private readonly EmailFacadeInterface $emailFacade,
+        private readonly LeaveRequestDecisionService $leaveRequestDecisionService,
         private readonly ClockInterface $clock,
     ) {
     }
@@ -85,19 +84,9 @@ class LeaveRequestActionController extends AbstractController
                 throw new \DomainException($this->translator->trans('leave_request.action.error.only_pending_approve', domain: 'admin'));
             }
 
-            $dto->status = LeaveRequestStatusEnum::Approved;
-            $dto->approvedBy = UserDTO::fromEntity($this->getCurrentUser());
-            $transitionApplied = $this->leaveRequestFacade->updateAndRestoreBalanceIfNeeded(
-                $dto,
-                BalanceLedgerSourceEnum::App,
-                $this->getCurrentUser()->id->toString(),
-            );
-
-            if (!$transitionApplied) {
+            if (!$this->leaveRequestDecisionService->approve($dto, UserDTO::fromEntity($this->getCurrentUser()))) {
                 throw new \DomainException($this->translator->trans('leave_request.action.error.status_changed', domain: 'admin'));
             }
-
-            $this->emailFacade->sendLeaveRequestApprovedEmail($dto);
         });
     }
 
@@ -111,19 +100,9 @@ class LeaveRequestActionController extends AbstractController
                 throw new \DomainException($this->translator->trans('leave_request.action.error.only_pending_reject', domain: 'admin'));
             }
 
-            $dto->status = LeaveRequestStatusEnum::Rejected;
-            $dto->approvedBy = UserDTO::fromEntity($this->getCurrentUser());
-            $transitionApplied = $this->leaveRequestFacade->updateAndRestoreBalanceIfNeeded(
-                $dto,
-                BalanceLedgerSourceEnum::App,
-                $this->getCurrentUser()->id->toString(),
-            );
-
-            if (!$transitionApplied) {
+            if (!$this->leaveRequestDecisionService->reject($dto, UserDTO::fromEntity($this->getCurrentUser()))) {
                 throw new \DomainException($this->translator->trans('leave_request.action.error.status_changed', domain: 'admin'));
             }
-
-            $this->emailFacade->sendLeaveRequestRejectedEmail($dto);
         });
     }
 
