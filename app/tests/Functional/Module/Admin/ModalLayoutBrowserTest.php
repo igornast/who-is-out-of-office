@@ -76,6 +76,32 @@ function modalLayoutOpen(Client $client, string $selector): void
     modalLayoutWaitUntilOpen($client, $selector);
 }
 
+function modalLayoutSetTheme(Client $client, string $theme): void
+{
+    $isDark = 'dark' === $theme;
+
+    $client->executeScript(sprintf(
+        "localStorage.setItem('whosooo-theme', '%s'); document.documentElement.classList.toggle('dark', %s); document.documentElement.classList.toggle('ea-dark-scheme', %s); document.documentElement.dataset.bsTheme = '%s'; document.documentElement.style.colorScheme = '%s';",
+        $theme,
+        $isDark ? 'true' : 'false',
+        $isDark ? 'true' : 'false',
+        $isDark ? 'dark' : 'light',
+        $isDark ? 'dark' : 'light',
+    ));
+    usleep(250000);
+}
+
+function modalLayoutClearTheme(Client $client): void
+{
+    $client->executeScript(<<<'JS'
+        localStorage.removeItem('whosooo-theme');
+        localStorage.removeItem('whosooo-palette');
+        document.documentElement.classList.remove('dark', 'ea-dark-scheme');
+        document.documentElement.dataset.bsTheme = 'light';
+        document.documentElement.style.colorScheme = '';
+        JS);
+}
+
 function modalLayoutOpenCalendarWithAllManagersExpanded(Client $client): void
 {
     $client->request('GET', '/app/user/profile');
@@ -364,6 +390,28 @@ it('stretches the modal header and footer to the edges and gives the buttons roo
             $buttonRows = array_unique(array_map(static fn (array $button): int => (int) round($button['top']), $phone['buttonRects']));
             expect(count($buttonRows))->toBe(count($phone['buttonRects']), sprintf('%s phone measurement=%s', $selector, json_encode($phone, JSON_THROW_ON_ERROR)));
         }
+
+        if ($withSlackIntegration) {
+            $slackDiagnostic = sprintf('slack desktop=%s phone=%s', json_encode($desktop, JSON_THROW_ON_ERROR), json_encode($phone, JSON_THROW_ON_ERROR));
+            $phoneWidths = array_map(static fn (array $button): float => $button['right'] - $button['left'], $phone['buttonRects']);
+
+            foreach (array_slice($phoneWidths, 1) as $width) {
+                expect(abs($width - $phoneWidths[0]))->toBeLessThanOrEqual(1, $slackDiagnostic);
+            }
+
+            $desktopButtons = $desktop['buttonRects'];
+            $desktopDisconnectCancelGap = $desktopButtons[1]['left'] - $desktopButtons[0]['right'];
+            $desktopCancelSaveGap = $desktopButtons[2]['left'] - $desktopButtons[1]['right'];
+
+            expect(abs($desktopButtons[0]['left'] - $desktop['footer']['left'] - 16))->toBeLessThanOrEqual(1, $slackDiagnostic)
+                ->and($desktopDisconnectCancelGap)->toBeGreaterThan($desktopCancelSaveGap * 4, $slackDiagnostic)
+                ->and($desktopDisconnectCancelGap)->toBeGreaterThan(32, $slackDiagnostic);
+
+            foreach ($phone['buttonRects'] as $button) {
+                expect(abs($button['left'] - $phone['footer']['left'] - 16))->toBeLessThanOrEqual(1, $slackDiagnostic)
+                    ->and(abs($phone['footer']['right'] - $button['right'] - 16))->toBeLessThanOrEqual(1, $slackDiagnostic);
+            }
+        }
     } finally {
         try {
             modalLayoutClearViewport($client);
@@ -385,6 +433,155 @@ it('stretches the modal header and footer to the edges and gives the buttons roo
     'batch action' => ['#modal-batch-action', 'admin@whoisooo.app', '/app/dashboard/team/leave-requests', false, 2, false],
     'action confirmation modal' => ['#modal-action-confirmation', 'admin@whoisooo.app', '/app/dashboard/team/leave-requests', false, 2, false],
 ]);
+
+it('keeps filter checkboxes visible and primary in both themes', function (string $theme): void {
+    $client = createPantherClient();
+    loginUserWithLoginForm($client, 'admin@whoisooo.app', '123');
+
+    try {
+        $client->request('GET', '/app/dashboard/team/leave-requests');
+        $client->waitForVisibility('.action-filters-button');
+
+        modalLayoutSetTheme($client, $theme);
+        $client->executeScript('document.querySelector(\'.action-filters-button\').click();');
+        $client->waitForVisibility('#modal-filters form');
+        modalLayoutWaitUntilOpen($client, '#modal-filters');
+
+        $client->executeScript(<<<'JS'
+            document.querySelector('#modal-filters .filter-checkbox').click();
+            JS);
+        $client->wait(5)->until(static fn (): bool => (bool) $client->executeScript('return document.querySelector(\'#modal-filters .filter-checkbox\').getAnimations().length === 0;'));
+        $measurement = $client->executeScript(<<<'JS'
+            const modal = document.querySelector('#modal-filters');
+            const content = modal.querySelector('.modal-content');
+            const checkboxes = [...modal.querySelectorAll('.filter-checkbox')];
+            const readPixel = (background, foreground) => {
+                const canvas = document.createElement('canvas');
+                canvas.width = 1;
+                canvas.height = 1;
+                const context = canvas.getContext('2d', {willReadFrequently: true});
+                context.fillStyle = background;
+                context.fillRect(0, 0, 1, 1);
+                const backgroundPixel = [...context.getImageData(0, 0, 1, 1).data];
+                context.fillStyle = foreground;
+                context.fillRect(0, 0, 1, 1);
+                return {
+                    background: backgroundPixel,
+                    foreground: [...context.getImageData(0, 0, 1, 1).data],
+                };
+            };
+            const luminance = (pixel) => pixel.slice(0, 3)
+                .map((channel) => channel / 255)
+                .map((channel) => channel <= 0.03928 ? channel / 12.92 : Math.pow((channel + 0.055) / 1.055, 2.4))
+                .reduce((sum, channel, index) => sum + channel * [0.2126, 0.7152, 0.0722][index], 0);
+            const tokenColour = (token, property) => {
+                const probe = document.createElement('span');
+                probe.style[property] = getComputedStyle(document.documentElement).getPropertyValue(token);
+                document.body.append(probe);
+                const colour = getComputedStyle(probe)[property];
+                probe.remove();
+                return colour;
+            };
+            const backgroundColour = getComputedStyle(content).backgroundColor;
+            const backgroundPixel = readPixel(backgroundColour, backgroundColour).background;
+            const unchecked = checkboxes.filter((checkbox) => !checkbox.checked).map((checkbox) => {
+                const borderColour = getComputedStyle(checkbox).borderTopColor;
+                const visiblePixel = readPixel(backgroundColour, borderColour).foreground;
+                const ratio = (Math.max(luminance(visiblePixel), luminance(backgroundPixel)) + 0.05) / (Math.min(luminance(visiblePixel), luminance(backgroundPixel)) + 0.05);
+                return {ratio, border: borderColour, visiblePixel};
+            });
+            const first = checkboxes[0];
+            const firstStyles = getComputedStyle(first);
+
+            return {
+                checkboxCount: checkboxes.length,
+                unchecked,
+                checked: first.checked,
+                checkedBackground: firstStyles.backgroundColor,
+                checkedBorder: firstStyles.borderTopColor,
+                primaryBackground: tokenColour('--primary', 'backgroundColor'),
+                primaryBorder: tokenColour('--primary', 'borderTopColor'),
+            };
+            JS);
+        $client->executeScript(<<<'JS'
+            document.querySelectorAll('#modal-filters .filter-checkbox')[1].focus();
+            JS);
+        $client->wait(5)->until(static fn (): bool => (bool) $client->executeScript('return document.querySelectorAll(\'#modal-filters .filter-checkbox\')[1].getAnimations().length === 0;'));
+        $focusMeasurement = $client->executeScript(<<<'JS'
+            const checkbox = document.querySelectorAll('#modal-filters .filter-checkbox')[1];
+            const styles = getComputedStyle(checkbox);
+            const probe = document.createElement('span');
+            probe.style.borderTopColor = getComputedStyle(document.documentElement).getPropertyValue('--border-focus');
+            document.body.append(probe);
+            const borderFocus = getComputedStyle(probe).borderTopColor;
+            probe.remove();
+
+            return {
+                focusBorder: styles.borderTopColor,
+                focusShadow: styles.boxShadow,
+                borderFocus,
+            };
+            JS);
+        $diagnostic = sprintf('%s filter measurement=%s', $theme, json_encode($measurement, JSON_THROW_ON_ERROR));
+        $focusDiagnostic = sprintf('%s filter focus measurement=%s', $theme, json_encode($focusMeasurement, JSON_THROW_ON_ERROR));
+
+        expect($measurement['checkboxCount'])->toBeGreaterThan(1, $diagnostic)
+            ->and($measurement['unchecked'])->not->toBeEmpty($diagnostic);
+        foreach ($measurement['unchecked'] as $checkbox) {
+            expect($checkbox['ratio'])->toBeGreaterThanOrEqual(3.0, $diagnostic);
+        }
+
+        expect($measurement['checked'])->toBeTrue($diagnostic)
+            ->and($measurement['checkedBackground'])->toBe($measurement['primaryBackground'], $diagnostic)
+            ->and($measurement['checkedBorder'])->toBe($measurement['primaryBorder'], $diagnostic);
+
+        expect($focusMeasurement['focusBorder'])->toBe($focusMeasurement['borderFocus'], $focusDiagnostic)
+            ->and($focusMeasurement['focusShadow'])->not->toBe('none', $focusDiagnostic);
+    } finally {
+        modalLayoutClearTheme($client);
+    }
+})->with(['light' => ['light'], 'dark' => ['dark']]);
+
+it('uses the modal divider token for sort rows in both themes', function (string $theme): void {
+    $client = createPantherClient();
+    loginUserWithLoginForm($client, 'admin@whoisooo.app', '123');
+
+    try {
+        $client->request('GET', '/app/dashboard/team/leave-requests');
+        $client->waitForVisibility('.action-filters-button');
+
+        modalLayoutSetTheme($client, $theme);
+        modalLayoutOpen($client, '#modal-sort');
+        $client->waitForVisibility('#modal-sort .datagrid-sort-fields');
+        $measurement = $client->executeScript(<<<'JS'
+                const modal = document.querySelector('#modal-sort');
+                const header = document.querySelector('#modal-filters .modal-header');
+                const rows = [...modal.querySelectorAll('.datagrid-sort-fields .list-group-item')];
+                const headerStyles = getComputedStyle(header);
+                return {
+                    headerBorder: headerStyles.borderBottomColor,
+                    rows: rows.slice(0, -1).map((row) => {
+                        const styles = getComputedStyle(row);
+                        return {
+                            border: styles.borderBottomColor,
+                            width: styles.borderBottomWidth,
+                            style: styles.borderBottomStyle,
+                        };
+                    }),
+                };
+                JS);
+        $diagnostic = sprintf('%s sort measurement=%s', $theme, json_encode($measurement, JSON_THROW_ON_ERROR));
+
+        expect($measurement['rows'])->not->toBeEmpty($diagnostic);
+        foreach ($measurement['rows'] as $row) {
+            expect($row['border'])->toBe($measurement['headerBorder'], $diagnostic)
+                ->and($row['width'])->toBe('1px', $diagnostic)
+                ->and($row['style'])->toBe('solid', $diagnostic);
+        }
+    } finally {
+        modalLayoutClearTheme($client);
+    }
+})->with(['light' => ['light'], 'dark' => ['dark']]);
 
 it('keeps the EasyAdmin filters and sort modals intact', function (int $width, int $height): void {
     $client = createPantherClient();

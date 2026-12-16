@@ -270,6 +270,14 @@ body.ea .datagrid-filters {
     box-shadow: var(--shadow-sm);
 }
 
+body.ea #modal-filters .filter-checkbox {
+    --form-type-check-input-border-color: var(--border-strong);
+}
+
+body.ea .datagrid-sort-fields {
+    --bs-list-group-border-color: var(--border-light);
+}
+
 /* renderAsForm() actions — EA puts btn classes on both <form> and <button> */
 body.ea .content-header form.btn {
     all: unset;
