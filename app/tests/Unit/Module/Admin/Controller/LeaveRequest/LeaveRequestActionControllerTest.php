@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Infrastructure\Doctrine\Entity\User;
 use App\Module\Admin\DTO\NewLeaveRequestDTO;
 use App\Module\Admin\Controller\LeaveRequest\LeaveRequestActionController;
+use App\Module\Admin\Service\LeaveRequestDecisionService;
 use App\Shared\Enum\LeaveRequestPermission;
 use App\Shared\Enum\BalanceLedgerSourceEnum;
 use App\Shared\DTO\LeaveRequest\LeaveRequestDTO;
@@ -109,7 +110,7 @@ beforeEach(function (): void {
         $this->urlGenerator,
         $this->leaveRequestFacade,
         $this->translator,
-        $this->emailFacade,
+        new LeaveRequestDecisionService($this->leaveRequestFacade, $this->emailFacade),
         new MockClock(new DateTimeImmutable('2026-06-15 10:00:00')),
     );
     $this->controller->setContainer($container);
@@ -380,6 +381,27 @@ describe('approve', function (): void {
         expect($response->getStatusCode())->toBe(Response::HTTP_OK);
     });
 
+    it('does not email when another transition won the race', function (): void {
+        $leaveRequest = LeaveRequestDTOFixture::create([
+            'status' => LeaveRequestStatusEnum::Pending,
+            'user' => UserDTOFixture::create([
+                'id' => Uuid::uuid4()->toString(),
+                'managerId' => $this->currentUserId->toString(),
+            ]),
+        ]);
+
+        $this->leaveRequestFacade->expects('getById')->andReturn($leaveRequest);
+        $this->authChecker->expects('isGranted')->andReturn(true);
+        $this->leaveRequestFacade->expects('updateAndRestoreBalanceIfNeeded')->once()->andReturn(false);
+        $this->emailFacade->expects('sendLeaveRequestApprovedEmail')->never();
+
+        $response = $this->controller->approve(jsonRequest(), $leaveRequest->id->toString());
+
+        expect($response->getStatusCode())->toBe(Response::HTTP_UNPROCESSABLE_ENTITY)
+            ->and(json_decode($response->getContent(), true)['message'])
+            ->toBe('translated:leave_request.action.error.status_changed');
+    });
+
     it('rejects approving non-pending request', function (): void {
         $leaveRequest = LeaveRequestDTOFixture::create([
             'status' => LeaveRequestStatusEnum::Approved,
@@ -470,7 +492,9 @@ describe('reject', function (): void {
 
         $response = $this->controller->reject(jsonRequest(), $leaveRequest->id->toString());
 
-        expect($response->getStatusCode())->toBe(Response::HTTP_UNPROCESSABLE_ENTITY);
+        expect($response->getStatusCode())->toBe(Response::HTTP_UNPROCESSABLE_ENTITY)
+            ->and(json_decode($response->getContent(), true)['message'])
+            ->toBe('translated:leave_request.action.error.status_changed');
     });
 });
 

@@ -8,9 +8,9 @@ use App\Infrastructure\Doctrine\Entity\LeaveRequest;
 use App\Infrastructure\Doctrine\Entity\LeaveRequestType;
 use App\Infrastructure\Doctrine\Entity\User;
 use App\Module\Admin\Controller\AppAbstractCrudController;
+use App\Module\Admin\Service\LeaveRequestDecisionService;
 use App\Shared\DTO\UserDTO;
 use App\Shared\Enum\LeaveRequestStatusEnum;
-use App\Shared\Enum\BalanceLedgerSourceEnum;
 use App\Shared\Facade\LeaveRequestFacadeInterface;
 use Doctrine\ORM\QueryBuilder;
 use EasyCorp\Bundle\EasyAdminBundle\Attribute\AdminRoute;
@@ -52,6 +52,7 @@ class TeamLeaveRequestCrudController extends AppAbstractCrudController
         private readonly UrlGeneratorInterface $urlGenerator,
         private readonly CsrfTokenManagerInterface $csrfTokenManager,
         private readonly LeaveRequestFacadeInterface $leaveRequestFacade,
+        private readonly LeaveRequestDecisionService $leaveRequestDecisionService,
         private readonly TranslatorInterface $translator,
     ) {
     }
@@ -239,14 +240,9 @@ class TeamLeaveRequestCrudController extends AppAbstractCrudController
                 continue;
             }
 
-            $dto->status = $newStatus;
-            $dto->approvedBy = $approver;
-
-            $transitionApplied = $this->leaveRequestFacade->updateAndRestoreBalanceIfNeeded(
-                $dto,
-                BalanceLedgerSourceEnum::App,
-                $approver->id,
-            );
+            $transitionApplied = LeaveRequestStatusEnum::Approved === $newStatus
+                ? $this->leaveRequestDecisionService->approve($dto, $approver)
+                : $this->leaveRequestDecisionService->reject($dto, $approver);
 
             if (!$transitionApplied) {
                 continue;
