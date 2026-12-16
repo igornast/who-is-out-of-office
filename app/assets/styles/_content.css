@@ -24,6 +24,7 @@ body.ea #flash-messages {
     z-index: 1100;
     max-width: 420px;
     width: calc(100% - 32px);
+    background: none;
 }
 
 body.ea #flash-messages .alert {
