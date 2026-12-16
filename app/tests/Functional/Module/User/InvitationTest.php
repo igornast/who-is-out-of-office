@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Infrastructure\Doctrine\Entity\Invitation;
 use App\Infrastructure\Doctrine\Entity\User;
+use App\Infrastructure\Doctrine\Repository\InvitationRepository;
 use App\Tests\_fixtures\EnvOverride;
 
 beforeEach(function (): void {
@@ -74,6 +75,55 @@ it('mentions Slackbot in the invitation form by default', function (): void {
     $response = $client->request('GET', '/invitation/test-invitation-token-validation');
 
     expect($response->text())->toContain('Slackbot');
+});
+
+it('confirms the activated account on the login page once', function (): void {
+    static::ensureKernelShutdown();
+    $client = static::createClient();
+    $connection = static::getContainer()->get('doctrine')->getConnection();
+    $entityManager = static::getContainer()->get('doctrine')->getManager();
+    $user = $entityManager->getRepository(User::class)->findOneBy(['email' => 'invited3@whoisooo.app']);
+    $userId = $user->id->toString();
+    $originalUser = $connection->fetchAssociative(
+        'SELECT first_name, last_name, password, is_active FROM user WHERE email = ?',
+        ['invited3@whoisooo.app'],
+    );
+    static::getContainer()->get(InvitationRepository::class)->replaceForUser($userId, 'login-confirmation-token');
+    $message = static::getContainer()->get('translator')->trans('invitation.flash.activated', domain: 'messages');
+
+    try {
+        $crawler = $client->request('GET', '/invitation/login-confirmation-token');
+        $client->submit($crawler->selectButton('Create Account')->form([
+            'user_invitation[firstName]' => 'Jane',
+            'user_invitation[lastName]' => 'Smith',
+            'user_invitation[password][first]' => 'securePass123',
+            'user_invitation[password][second]' => 'securePass123',
+        ]));
+
+        expect($client->getResponse()->getStatusCode())->toBe(302)
+            ->and($client->getResponse()->headers->get('Location'))->toBe('/app/dashboard');
+
+        $client->followRedirect();
+        $crawler = $client->followRedirect();
+
+        expect($client->getRequest()->getPathInfo())->toBe('/login')
+            ->and($crawler->filter('.alert-confirmation')->count())->toBe(1)
+            ->and($crawler->filter('.alert-confirmation')->text())->toBe($message)
+            ->and($crawler->filter('.alert-notice')->count())->toBe(0);
+
+        $crawler = $client->request('GET', '/login');
+
+        expect($crawler->filter('.alert-confirmation')->count())->toBe(0);
+
+        loginWithBrowserKitForm($client, 'invited3@whoisooo.app', 'securePass123');
+        $client->followRedirect();
+
+        expect($client->getRequest()->getPathInfo())->toBe('/app/dashboard')
+            ->and($client->getResponse()->getStatusCode())->toBe(200)
+            ->and($client->getResponse()->getContent())->not->toContain($message);
+    } finally {
+        $connection->update('user', $originalUser, ['email' => 'invited3@whoisooo.app']);
+    }
 });
 
 it('completes the invitation, activates the account and shows the notice when the link is reused', function (): void {
