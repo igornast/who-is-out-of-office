@@ -467,6 +467,7 @@
                 if (!res.ok) throw new Error('save failed');
                 successEl.textContent = successText;
                 successEl.classList.remove('d-none');
+                successEl.scrollIntoView({ block: 'nearest' });
                 window.setTimeout(() => {
                     successEl.classList.add('d-none');
                     const inst = bootstrap.Modal.getInstance(modal);
@@ -475,6 +476,7 @@
             } catch (e) {
                 errorEl.classList.remove('d-none');
                 errorEl.textContent = errorText;
+                errorEl.scrollIntoView({ block: 'nearest' });
                 saveBtn.disabled = false;
             }
         });
