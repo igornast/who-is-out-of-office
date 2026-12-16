@@ -7,7 +7,6 @@ namespace App\Module\Admin\Controller;
 use App\Infrastructure\Doctrine\Entity\HolidayCalendar;
 use App\Shared\Enum\RoleEnum;
 use App\Shared\Facade\HolidayFacadeInterface;
-use Doctrine\ORM\EntityManagerInterface;
 use EasyCorp\Bundle\EasyAdminBundle\Attribute\AdminRoute;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Action;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Actions;
@@ -148,15 +147,6 @@ class HolidayCalendarCrudController extends AppAbstractCrudController
         $this->addFlash('success', $this->translator->trans('crud.holiday_calendar.flash.synced', ['%country%' => $calendar->countryName, '%year%' => $year], 'admin'));
 
         return $this->redirectToIndex();
-    }
-
-    public function deleteEntity(EntityManagerInterface $entityManager, $entityInstance): void
-    {
-        try {
-            $this->holidayFacade->deleteCalendar($entityInstance->id->toString());
-        } catch (\RuntimeException $e) {
-            $this->addFlash('danger', $this->translator->trans('crud.holiday_calendar.flash.delete_error', ['%country%' => $entityInstance->countryName], 'admin'));
-        }
     }
 
     /**

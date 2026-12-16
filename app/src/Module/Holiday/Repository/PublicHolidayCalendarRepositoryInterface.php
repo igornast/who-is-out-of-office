@@ -26,10 +26,6 @@ interface PublicHolidayCalendarRepositoryInterface
 
     public function updateActive(string $calendarId, bool $isActive): void;
 
-    public function delete(string $calendarId): void;
-
-    public function hasAssignedUsers(string $calendarId): bool;
-
     /**
      * @param list<string> $countryCodes
      *
