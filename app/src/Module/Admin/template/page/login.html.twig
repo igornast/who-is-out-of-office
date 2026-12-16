@@ -141,14 +141,24 @@
             margin-bottom: 20px;
         }
 
+        .alert-confirmation,
         .alert-notice {
-            background: var(--primary-subtle);
             color: var(--text-primary);
-            border: 1px solid var(--primary);
+            border: 1px solid;
             border-radius: var(--radius-md);
             padding: 10px 14px;
             font-size: 13px;
             margin-bottom: 20px;
+        }
+
+        .alert-confirmation {
+            background: var(--success-subtle);
+            border-color: var(--success);
+        }
+
+        .alert-notice {
+            background: var(--pending-subtle);
+            border-color: var(--pending);
         }
 
         html.dark body { background: var(--app-bg); }
@@ -193,6 +203,10 @@
                     {{ error.messageKey|trans(error.messageData, 'security') }}
                 </div>
             {% endif %}
+
+            {% for message in app.flashes('success') %}
+                <div class="alert-confirmation" role="status">{{ message }}</div>
+            {% endfor %}
 
             {% for message in app.flashes('warning') %}
                 <div class="alert-notice" role="status">{{ message }}</div>

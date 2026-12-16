@@ -134,6 +134,42 @@ it('shows validation error when passwords do not match', function (): void {
     expect($content)->toContain('password_reset.error.passwords_must_match');
 });
 
+it('confirms the password reset on the login page once', function (): void {
+    static::ensureKernelShutdown();
+    $client = static::createClient();
+    $connection = static::getContainer()->get('doctrine')->getConnection();
+    $message = static::getContainer()->get('translator')->trans('password_reset.reset.success', domain: 'messages');
+    $originalPassword = $connection->fetchOne('SELECT password FROM user WHERE email = ?', ['user@whoisooo.app']);
+    $token = createPasswordResetToken(static::getContainer()->get('doctrine')->getManager(), 'user@whoisooo.app');
+
+    try {
+        $crawler = $client->request('GET', sprintf('/password-reset/%s', $token));
+        $client->submit($crawler->selectButton('Reset Password')->form([
+            'password_reset[password][first]' => 'newSecurePass123',
+            'password_reset[password][second]' => 'newSecurePass123',
+        ]));
+        $crawler = $client->followRedirect();
+
+        expect($client->getRequest()->getPathInfo())->toBe('/login')
+            ->and($crawler->filter('.alert-confirmation')->count())->toBe(1)
+            ->and($crawler->filter('.alert-confirmation')->text())->toBe($message)
+            ->and($crawler->filter('.alert-notice')->count())->toBe(0);
+
+        $crawler = $client->request('GET', '/login');
+
+        expect($crawler->filter('.alert-confirmation')->count())->toBe(0);
+
+        loginWithBrowserKitForm($client, 'user@whoisooo.app', 'newSecurePass123');
+        $client->followRedirect();
+
+        expect($client->getRequest()->getPathInfo())->toBe('/app/dashboard')
+            ->and($client->getResponse()->getStatusCode())->toBe(200)
+            ->and($client->getResponse()->getContent())->not->toContain($message);
+    } finally {
+        $connection->executeStatement('UPDATE user SET password = ? WHERE email = ?', [$originalPassword, 'user@whoisooo.app']);
+    }
+});
+
 // This test changes the user's password, so it must run last
 it('resets password and can log in with the new password', function (): void {
     $token = createPasswordResetToken($this->entityManager, 'admin@whoisooo.app');
