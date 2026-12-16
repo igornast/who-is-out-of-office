@@ -1,13 +1,15 @@
 {% extends '@AppAdmin/layout.html.twig' %}
 
-{% block content_title %}{{ target_user.getFullName() }} &middot; {{ 'balance_history.title'|trans(domain: 'admin') }}{% endblock %}
+{% block page_title %}{{ target_user.getFullName() }} &middot; {{ 'balance_history.title'|trans(domain: 'admin') }}{% endblock %}
 
-{% block main %}
-    <div class="content-header">
+{% block content_header %}
+    <div class="content-header-title">
         <h1 class="title">{{ target_user.getFullName() }} &middot; {{ 'balance_history.title'|trans(domain: 'admin') }}</h1>
         <p class="text-secondary">{{ 'balance_history.admin_subtitle'|trans(domain: 'admin') }}</p>
     </div>
+{% endblock %}
 
+{% block main %}
     {% if periods is empty %}
         <div class="alert alert-secondary">{{ 'balance_history.empty'|trans(domain: 'admin') }}</div>
     {% else %}

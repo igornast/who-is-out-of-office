@@ -11,10 +11,6 @@
         <input type="hidden" name="_csrf_token" value="{{ csrf_token('mark_feed_as_read') }}">
     </form>
     <div class="whats-new-page">
-        <header class="whats-new-page-header">
-            <h1>{{ 'whats_new.title'|trans(domain: 'admin') }}</h1>
-        </header>
-
         {% set _is_empty = grouped.blog is empty and grouped.changelog is empty and grouped.announcement is empty %}
         {% if _is_empty %}
             <div class="alert alert-info whats-new-empty">
