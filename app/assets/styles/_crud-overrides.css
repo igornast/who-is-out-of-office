@@ -270,6 +270,14 @@ body.ea .datagrid-filters {
     box-shadow: var(--shadow-sm);
 }
 
+body.ea #modal-filters .filter-checkbox {
+    --form-type-check-input-border-color: var(--border-strong);
+}
+
+body.ea .datagrid-sort-fields {
+    --bs-list-group-border-color: var(--border-light);
+}
+
 /* renderAsForm() actions — EA puts btn classes on both <form> and <button> */
 body.ea .content-header form.btn {
     all: unset;
@@ -329,6 +337,10 @@ body.ea .modal-backdrop {
 }
 
 body.ea .modal-content {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    padding: 0;
     border-radius: var(--radius-lg);
     border: 1px solid var(--border);
     box-shadow: var(--shadow-lg);
@@ -336,12 +348,14 @@ body.ea .modal-content {
 }
 
 body.ea .modal-header {
+    padding: var(--space-3) var(--space-4);
     border-bottom: 1px solid var(--border-light);
     background-color: var(--app-surface);
     color: var(--text-primary);
 }
 
 body.ea .modal-footer {
+    padding: var(--space-3);
     border-top: 1px solid var(--border-light);
     background-color: var(--app-surface-sunken);
 }
@@ -351,7 +365,8 @@ body.ea .modal-title {
 }
 
 body.ea .modal-body {
-    background-color: var(--app-surface);
+    padding: var(--space-4);
+    background-color: transparent;
     color: var(--text-secondary);
 }
 
