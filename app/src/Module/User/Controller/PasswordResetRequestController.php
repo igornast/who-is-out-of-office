@@ -6,6 +6,7 @@ namespace App\Module\User\Controller;
 
 use App\Module\User\DTO\PasswordResetRequestDTO;
 use App\Module\User\Form\PasswordResetRequestType;
+use App\Shared\Enum\PasswordResetNoticeEnum;
 use App\Shared\Facade\EmailFacadeInterface;
 use App\Shared\Facade\UserFacadeInterface;
 use Psr\Log\LoggerInterface;
@@ -49,8 +50,11 @@ class PasswordResetRequestController extends AbstractController
             return $this->redirectToRoute('app_password_reset_request');
         }
 
+        $notice = $request->query->all()[PasswordResetNoticeEnum::QUERY_PARAMETER] ?? null;
+
         return $this->render('@AppUser/password_reset_request.html.twig', [
             'form' => $form->createView(),
+            'notice' => is_string($notice) ? PasswordResetNoticeEnum::tryFrom($notice) : null,
         ]);
     }
 }

@@ -39,7 +39,7 @@ function createPantherClient(array $options = [], array $kernelOptions = [], arr
     return $client;
 }
 
-function createPasswordResetToken(EntityManagerInterface $em, string $userEmail): string
+function createPasswordResetToken(EntityManagerInterface $em, string $userEmail, string $expiresAt = '+1 hour'): string
 {
     $user = $em->getRepository(User::class)->findOneBy(['email' => $userEmail]);
     $rawToken = bin2hex(random_bytes(32));
@@ -48,7 +48,7 @@ function createPasswordResetToken(EntityManagerInterface $em, string $userEmail)
         id: Uuid::uuid4(),
         token: hash('sha256', $rawToken),
         user: $user,
-        expiresAt: new DateTimeImmutable('+1 hour'),
+        expiresAt: new DateTimeImmutable($expiresAt),
     );
 
     $em->persist($entity);

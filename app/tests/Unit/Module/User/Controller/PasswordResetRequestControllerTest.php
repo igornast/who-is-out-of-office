@@ -51,7 +51,12 @@ beforeEach(function (): void {
     $requestStack->push($req);
 
     $twig = mock(Twig\Environment::class);
-    $twig->allows('render')->andReturn('<html></html>');
+    $this->renderedContext = [];
+    $twig->allows('render')->andReturnUsing(function (string $view, array $context): string {
+        $this->renderedContext = $context;
+
+        return '<html></html>';
+    });
 
     $container = mock(ContainerInterface::class);
     $container->allows('has')->with('serializer')->andReturn(false);
@@ -78,6 +83,20 @@ it('renders password reset request form on GET request', function (): void {
 
     expect($response->getStatusCode())->toBe(200);
 });
+
+it('passes only a known notice to the template', function (array $query, ?string $expected): void {
+    $this->form->allows('handleRequest');
+    $this->form->allows('isSubmitted')->andReturn(false);
+
+    ($this->controller)(Request::create('/password-reset/request', 'GET', $query));
+
+    expect($this->renderedContext['notice']?->value)->toBe($expected);
+})->with([
+    'no key' => [[], null],
+    'known key' => [['notice' => 'invalid_link'], 'invalid_link'],
+    'unknown key' => [['notice' => 'other'], null],
+    'array value' => [['notice' => ['invalid_link']], null],
+]);
 
 it('sends password reset email and redirects after valid form submission', function (): void {
     $this->form->allows('handleRequest')->andReturnUsing(function () {

@@ -72,6 +72,7 @@
 }
 
 .invitation-card .btn-primary {
+    justify-content: center;
     background-color: var(--primary);
     border-color: var(--primary);
     border-radius: var(--radius-md);
@@ -93,6 +94,12 @@
 
 .invitation-card .invalid-feedback {
     font-size: 12px;
+}
+
+.invitation-card .alert-success,
+.invitation-card .alert-danger {
+    color: var(--text-primary);
+    font-size: 13px;
 }
 
 @media (max-width: 576px) {

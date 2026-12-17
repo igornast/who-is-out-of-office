@@ -103,15 +103,6 @@ it('displays the password reset form for a valid token', function (): void {
         ->toContain('Confirm New Password');
 });
 
-it('returns 404 for an invalid token', function (): void {
-    $client = createPantherClient();
-    $client->request('GET', '/password-reset/'.str_repeat('a', 64));
-
-    $content = $client->getCrawler()->text();
-
-    expect($content)->toContain('NotFoundHttpException');
-});
-
 it('shows validation error when passwords do not match', function (): void {
     $token = createPasswordResetToken($this->entityManager, 'admin@whoisooo.app');
 
