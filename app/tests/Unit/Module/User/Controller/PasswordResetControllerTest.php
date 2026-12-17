@@ -15,7 +15,6 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Session\Flash\FlashBagInterface;
 use Symfony\Component\HttpFoundation\Session\Session;
-use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
@@ -38,10 +37,13 @@ beforeEach(function (): void {
     });
 
     $urlGenerator = mock(UrlGeneratorInterface::class);
-    $urlGenerator->allows('generate')->andReturn('/redirect-url');
+    $urlGenerator->allows('generate')->andReturnUsing(
+        fn (string $route, array $parameters = []): string => sprintf('/%s?%s', $route, http_build_query($parameters)),
+    );
 
     $flashBag = mock(FlashBagInterface::class);
     $flashBag->allows('add');
+    $this->flashBag = $flashBag;
     $session = mock(Session::class);
     $session->allows('getFlashBag')->andReturn($flashBag);
     $requestStack = new RequestStack();
@@ -79,13 +81,17 @@ function buildValidPasswordResetTokenDTO(): PasswordResetTokenDTO
     );
 }
 
-it('throws 404 when token is not found', function (): void {
+it('redirects to the request page when token is not found', function (): void {
     $this->userFacade->expects('getPasswordResetToken')->with('valid-token')->andReturn(null);
 
-    ($this->controller)('valid-token', Request::create('/password-reset/valid-token'));
-})->throws(NotFoundHttpException::class);
+    $response = ($this->controller)('valid-token', Request::create('/password-reset/valid-token'));
 
-it('throws 404 when token is expired', function (): void {
+    expect($response->getStatusCode())->toBe(302)
+        ->and($response->headers->get('Location'))->toBe('/app_password_reset_request?notice=invalid_link');
+    $this->flashBag->shouldNotHaveReceived('add');
+});
+
+it('redirects to the request page when token is expired', function (): void {
     $expiredToken = new PasswordResetTokenDTO(
         id: 'token-id',
         token: 'valid-token',
@@ -95,8 +101,12 @@ it('throws 404 when token is expired', function (): void {
     );
     $this->userFacade->expects('getPasswordResetToken')->andReturn($expiredToken);
 
-    ($this->controller)('valid-token', Request::create('/password-reset/valid-token'));
-})->throws(NotFoundHttpException::class);
+    $response = ($this->controller)('valid-token', Request::create('/password-reset/valid-token'));
+
+    expect($response->getStatusCode())->toBe(302)
+        ->and($response->headers->get('Location'))->toBe('/app_password_reset_request?notice=invalid_link');
+    $this->flashBag->shouldNotHaveReceived('add');
+});
 
 it('renders password reset form on GET request', function (): void {
     $this->userFacade->expects('getPasswordResetToken')->andReturn(buildValidPasswordResetTokenDTO());
@@ -137,5 +147,7 @@ it('redirects to reset request page after failed password reset', function (): v
 
     $response = ($this->controller)('valid-token', Request::create('/password-reset/valid-token', 'POST'));
 
-    expect($response->getStatusCode())->toBe(302);
+    expect($response->getStatusCode())->toBe(302)
+        ->and($response->headers->get('Location'))->toBe('/app_password_reset_request?notice=invalid_link');
+    $this->flashBag->shouldNotHaveReceived('add');
 });
