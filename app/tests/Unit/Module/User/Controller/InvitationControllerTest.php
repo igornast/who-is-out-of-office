@@ -39,7 +39,9 @@ beforeEach(function (): void {
     });
 
     $urlGenerator = mock(UrlGeneratorInterface::class);
-    $urlGenerator->allows('generate')->andReturnUsing(fn (string $name): string => sprintf('/generated/%s', $name));
+    $urlGenerator->allows('generate')->andReturnUsing(
+        fn (string $name, array $parameters = []): string => sprintf('/generated/%s%s', $name, [] === $parameters ? '' : sprintf('?%s', http_build_query($parameters))),
+    );
 
     $this->flashes = [];
     $flashBag = mock(FlashBagInterface::class);
@@ -88,7 +90,7 @@ function buildInvitationDTO(): InvitationDTO
     );
 }
 
-it('redirects a missing invitation token to the login page with a warning flash', function (string $method): void {
+it('redirects a missing invitation token to the login page with a notice and no flash', function (string $method): void {
     $this->invitationRepository->expects('findOneByToken')->with('invalid-token')->andReturn(null);
     $this->form->expects('handleRequest')->never();
     $this->userFacade->expects('acceptUserInvitation')->never();
@@ -96,8 +98,8 @@ it('redirects a missing invitation token to the login page with a warning flash'
     $response = ($this->controller)('invalid-token', Request::create('/invitation/invalid-token', $method));
 
     expect($response->getStatusCode())->toBe(302)
-        ->and($response->headers->get('Location'))->toBe('/generated/app_login')
-        ->and($this->flashes)->toBe([['warning', 'invitation.invalid_link']]);
+        ->and($response->headers->get('Location'))->toBe('/generated/app_login?notice=invalid_invitation')
+        ->and($this->flashes)->toBe([]);
 })->with(['GET' => ['GET'], 'POST' => ['POST']]);
 
 it('renders invitation form on GET request', function (): void {

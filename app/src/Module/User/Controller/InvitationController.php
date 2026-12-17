@@ -8,6 +8,7 @@ use App\Module\User\DTO\UserInvitationRequestDTO;
 use App\Module\User\Form\UserInvitationType;
 use App\Module\User\Repository\InvitationRepositoryInterface;
 use App\Shared\DTO\InvitationDTO;
+use App\Shared\Enum\LoginNoticeEnum;
 use App\Shared\Facade\UserFacadeInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -37,9 +38,9 @@ class InvitationController extends AbstractController
         $invitationDTO = $this->invitationRepository->findOneByToken($token);
 
         if (!$invitationDTO instanceof InvitationDTO) {
-            $this->addFlash('warning', $this->translator->trans('invitation.invalid_link'));
-
-            return $this->redirectToRoute('app_login');
+            return $this->redirectToRoute('app_login', [
+                LoginNoticeEnum::QUERY_PARAMETER => LoginNoticeEnum::InvalidInvitation->value,
+            ]);
         }
 
         $form = $this->createForm(UserInvitationType::class, new UserInvitationRequestDTO('', '', ''), [

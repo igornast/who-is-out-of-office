@@ -212,6 +212,10 @@
                 <div class="alert-notice" role="status">{{ message }}</div>
             {% endfor %}
 
+            {% if notice|default(null) %}
+                <div class="alert-notice" role="status">{{ notice.translationKey()|trans }}</div>
+            {% endif %}
+
             <form method="post" action="{{ action|default('') }}">
                 {% if csrf_token_intention|default(false) %}
                     <input type="hidden" name="_csrf_token" value="{{ csrf_token(csrf_token_intention) }}">

@@ -31,13 +31,13 @@ it('displays the invitation form for a valid token', function (): void {
         ->and($client->getCrawler()->filter('script[type="importmap"]')->count())->toBe(1);
 });
 
-it('redirects an unknown invitation token to the login page with a one-time notice', function (): void {
+it('redirects an unknown invitation token to the login page with a notice', function (): void {
     static::ensureKernelShutdown();
     $client = static::createClient();
     $client->request('GET', '/invitation/invalid-token-that-does-not-exist');
 
     expect($client->getResponse()->getStatusCode())->toBe(302)
-        ->and($client->getResponse()->headers->get('Location'))->toBe('/login');
+        ->and($client->getResponse()->headers->get('Location'))->toBe('/login?notice=invalid_invitation');
 
     $notice = static::getContainer()->get('translator')->trans('invitation.invalid_link', domain: 'messages');
 
@@ -49,6 +49,27 @@ it('redirects an unknown invitation token to the login page with a one-time noti
     $crawler = $client->request('GET', '/login');
 
     expect($crawler->filter('.alert-notice')->count())->toBe(0);
+});
+
+it('writes no session while a dead invitation link leads to the login page', function (): void {
+    static::ensureKernelShutdown();
+    $client = static::createClient();
+    $sessionFiles = sprintf('%s/sessions/*.mocksess', static::getContainer()->getParameter('kernel.cache_dir'));
+    $storedSessions = glob($sessionFiles);
+
+    $client->request('GET', '/invitation/invalid-token-that-does-not-exist');
+
+    expect($client->getResponse()->getStatusCode())->toBe(302)
+        ->and($client->getResponse()->headers->getCookies())->toBe([])
+        ->and(glob($sessionFiles))->toBe($storedSessions);
+
+    $client->followRedirect();
+
+    expect($client->getRequest()->getPathInfo())->toBe('/login')
+        ->and($client->getResponse()->getStatusCode())->toBe(200)
+        ->and($client->getResponse()->headers->getCookies())->toBe([])
+        ->and(glob($sessionFiles))->toBe($storedSessions)
+        ->and($client->getCookieJar()->all())->toBe([]);
 });
 
 it('does not mention Slackbot in the invitation form when Slack is disabled', function (): void {
@@ -168,7 +189,7 @@ it('completes the invitation, activates the account and shows the notice when th
 
     $notice = static::getContainer()->get('translator')->trans('invitation.invalid_link', domain: 'messages');
 
-    expect($client->getCurrentURL())->toEndWith('/login')
+    expect($client->getCurrentURL())->toEndWith('/login?notice=invalid_invitation')
         ->and($client->getCrawler()->filter('.alert-notice')->count())->toBe(1)
         ->and($client->getCrawler()->filter('.alert-notice')->text())->toBe($notice);
 });
