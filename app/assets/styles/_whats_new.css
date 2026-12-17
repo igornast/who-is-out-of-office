@@ -1,14 +1,7 @@
 .whats-new-page {
     max-width: 880px;
     margin: 0 auto;
-    padding: 24px 0;
-}
-
-.whats-new-page-header h1 {
-    font-family: var(--font-display, var(--font-body));
-    font-size: var(--text-2xl);
-    color: var(--text-primary);
-    margin-bottom: 24px;
+    padding: 0 0 24px;
 }
 
 .whats-new-section {
