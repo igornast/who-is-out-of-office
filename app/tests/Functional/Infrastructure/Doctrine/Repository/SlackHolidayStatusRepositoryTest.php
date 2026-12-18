@@ -130,13 +130,13 @@ afterEach(function (): void {
     self::ensureKernelShutdown();
 });
 
-it('returns global and regional holidays for a user without subdivision', function (): void {
+it('returns only national holidays for a user without subdivision', function (): void {
     $results = $this->repository->findCandidatesForDay($this->today);
     $candidate = array_values(array_filter($results, fn ($item) => $item->user->id === $this->userIds['plain']))[0];
 
     expect($candidate->countryCode)->toBe('ZW')
         ->and(array_map(fn ($holiday) => $holiday->description, $candidate->holidays))
-        ->toEqualCanonicalizing(['Zeta Day', 'Region Day']);
+        ->toEqual(['Zeta Day']);
 });
 
 it('returns regional holidays only for matching subdivisions', function (): void {
@@ -178,33 +178,33 @@ it('returns slack member id on candidate users', function (): void {
 
 it('returns one candidate per user with every applicable holiday', function (): void {
     $results = $this->repository->findCandidatesForDay($this->today);
-    $plainCandidates = array_values(array_filter($results, fn ($item) => $item->user->id === $this->userIds['plain']));
+    $regionACandidates = array_values(array_filter($results, fn ($item) => $item->user->id === $this->userIds['regionA']));
 
-    expect($plainCandidates)->toHaveCount(1)
-        ->and(array_map(fn ($holiday) => $holiday->id, $plainCandidates[0]->holidays))
+    expect($regionACandidates)->toHaveCount(1)
+        ->and(array_map(fn ($holiday) => $holiday->id, $regionACandidates[0]->holidays))
         ->toEqualCanonicalizing([$this->holidayIds['zeta'], $this->holidayIds['region']]);
 });
 
 it('returns only holidays dated on the requested day', function (): void {
     $todayResults = $this->repository->findCandidatesForDay($this->today);
     $tomorrowResults = $this->repository->findCandidatesForDay($this->tomorrow);
-    $todayCandidate = array_values(array_filter($todayResults, fn ($item) => $item->user->id === $this->userIds['plain']))[0];
-    $tomorrowCandidate = array_values(array_filter($tomorrowResults, fn ($item) => $item->user->id === $this->userIds['plain']))[0];
+    $todayCandidate = array_values(array_filter($todayResults, fn ($item) => $item->user->id === $this->userIds['regionA']))[0];
+    $tomorrowCandidate = array_values(array_filter($tomorrowResults, fn ($item) => $item->user->id === $this->userIds['regionA']))[0];
 
     expect(array_map(fn ($holiday) => $holiday->description, $todayCandidate->holidays))
         ->toEqualCanonicalizing(['Zeta Day', 'Region Day'])
         ->and(array_map(fn ($holiday) => $holiday->description, $tomorrowCandidate->holidays))
-        ->toEqualCanonicalizing(['Tomorrow Day', 'Null Region Day']);
+        ->toEqual(['Tomorrow Day']);
 });
 
-it('applies a regional holiday without counties only to users without a subdivision', function (): void {
+it('applies a regional holiday without counties to nobody', function (): void {
     $results = $this->repository->findCandidatesForDay($this->tomorrow);
     $byUser = [];
     foreach ($results as $candidate) {
         $byUser[$candidate->user->id] = array_map(fn ($holiday) => $holiday->description, $candidate->holidays);
     }
 
-    expect($byUser[$this->userIds['plain']])->toEqualCanonicalizing(['Tomorrow Day', 'Null Region Day'])
+    expect($byUser[$this->userIds['plain']])->toEqual(['Tomorrow Day'])
         ->and($byUser[$this->userIds['regionA']])->toEqual(['Tomorrow Day'])
         ->and($byUser[$this->userIds['regionB']])->toEqual(['Tomorrow Day']);
 });

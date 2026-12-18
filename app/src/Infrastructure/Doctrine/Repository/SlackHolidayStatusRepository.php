@@ -35,7 +35,7 @@ class SlackHolidayStatusRepository extends ServiceEntityRepository implements Sl
             INNER JOIN user u ON u.holiday_calendar_id = hc.id AND u.is_active = 1
             INNER JOIN user_slack_integration si ON si.user_id = u.id AND si.slack_member_id IS NOT NULL AND si.slack_status_sync_enabled = 1
             WHERE h.date = :day
-              AND (h.is_global = 1 OR u.subdivision_code IS NULL OR JSON_CONTAINS(h.counties, JSON_QUOTE(u.subdivision_code)))
+              AND (h.is_global = 1 OR JSON_CONTAINS(h.counties, JSON_QUOTE(u.subdivision_code)))
               AND NOT EXISTS (
                 SELECT 1 FROM leave_request lr
                 WHERE lr.user_id = u.id AND lr.status = :approved AND lr.is_external_status_synced = 1
