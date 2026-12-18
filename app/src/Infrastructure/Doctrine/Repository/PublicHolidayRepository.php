@@ -40,7 +40,9 @@ class PublicHolidayRepository extends ServiceEntityRepository implements PublicH
             'countryCode' => $countryCode,
         ];
 
-        if (null !== $subdivisionCode) {
+        if (null === $subdivisionCode) {
+            $sql .= ' AND h.is_global = 1';
+        } else {
             $sql .= ' AND (h.is_global = 1 OR JSON_CONTAINS(h.counties, JSON_QUOTE(:subdivisionCode)))';
             $params['subdivisionCode'] = $subdivisionCode;
         }
@@ -73,7 +75,7 @@ class PublicHolidayRepository extends ServiceEntityRepository implements PublicH
             INNER JOIN holiday_calendar hc ON h.holiday_calendar_id = hc.id
             INNER JOIN user u ON u.holiday_calendar_id = hc.id
             WHERE h.date BETWEEN :startDate AND :endDate
-              AND (h.is_global = 1 OR u.subdivision_code IS NULL OR JSON_CONTAINS(h.counties, JSON_QUOTE(u.subdivision_code)))
+              AND (h.is_global = 1 OR JSON_CONTAINS(h.counties, JSON_QUOTE(u.subdivision_code)))
 SQL;
 
         $em = $this->getEntityManager();

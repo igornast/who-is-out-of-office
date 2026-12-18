@@ -432,3 +432,36 @@ it('returns mapped public holidays for the user country and subdivision', functi
             'description' => 'Christmas Day',
         ]);
 });
+
+it('asks for public holidays without a region when the user has none', function (): void {
+    $this->user->holidayCalendar = new HolidayCalendar(
+        id: Uuid::uuid4(),
+        countryCode: 'DE',
+        countryName: 'Germany',
+    );
+    $this->user->subdivisionCode = null;
+
+    $globalHoliday = new PublicHolidayDTO(
+        id: Uuid::uuid4()->toString(),
+        description: 'German Unity Day',
+        countryCode: 'DE',
+        date: new DateTimeImmutable(sprintf('%s-10-03', date('Y'))),
+    );
+
+    $this->holidayFacade->allows('getHolidayDaysForCountryBetweenDates')
+        ->with(
+            Mockery::type(DateTimeImmutable::class),
+            Mockery::type(DateTimeImmutable::class),
+            'DE',
+            null,
+        )
+        ->andReturn([$globalHoliday]);
+
+    $result = $this->component->getPublicHolidays();
+
+    expect($result)->toHaveCount(1)
+        ->and($result[0])->toMatchArray([
+            'date' => sprintf('%s-10-03', date('Y')),
+            'description' => 'German Unity Day',
+        ]);
+});
