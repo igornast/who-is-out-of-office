@@ -20,6 +20,7 @@ use EasyCorp\Bundle\EasyAdminBundle\Router\AdminUrlGenerator;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
+use Symfony\Component\Translation\TranslatableMessage;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
@@ -46,6 +47,7 @@ class HolidayCalendarCrudController extends AppAbstractCrudController
     {
         return $crud
             ->setPageTitle(Crud::PAGE_INDEX, 'crud.holiday_calendar.index.title')
+            ->setHelp(Crud::PAGE_INDEX, new TranslatableMessage('crud.holiday_calendar.index.help', [], 'admin'))
             ->setPageTitle(Crud::PAGE_DETAIL, 'crud.holiday_calendar.detail.title')
             ->setEntityPermission(RoleEnum::Admin->value)
             ->setSearchFields(['countryName', 'countryCode']);

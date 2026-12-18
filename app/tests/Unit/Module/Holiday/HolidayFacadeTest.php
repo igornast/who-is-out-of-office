@@ -3,10 +3,10 @@
 declare(strict_types=1);
 
 use App\Module\Holiday\HolidayFacade;
-use App\Module\Holiday\UseCase\Command\SyncAllActiveCalendarsCommandHandler;
+use App\Module\Holiday\UseCase\Command\SyncCalendarsInUseCommandHandler;
 use App\Module\Holiday\UseCase\Command\SyncCalendarCommandHandler;
 use App\Module\Holiday\UseCase\Command\ToggleCalendarActiveCommandHandler;
-use App\Module\Holiday\UseCase\Query\GetActiveCalendarsForCountryCodesQueryHandler;
+use App\Module\Holiday\UseCase\Query\GetCalendarsForCountryCodesQueryHandler;
 use App\Module\Holiday\UseCase\Query\GetAllCalendarsQueryHandler;
 use App\Module\Holiday\UseCase\Query\GetHolidaysForCalendarsBetweenQueryHandler;
 use App\Module\Holiday\UseCase\Query\GetHolidayCalendarForCountryQueryHandler;
@@ -25,9 +25,9 @@ beforeEach(function (): void {
     $this->getAllCalendarsHandler = mock(GetAllCalendarsQueryHandler::class);
     $this->toggleCalendarActiveHandler = mock(ToggleCalendarActiveCommandHandler::class);
     $this->syncCalendarHandler = mock(SyncCalendarCommandHandler::class);
-    $this->syncAllActiveCalendarsHandler = mock(SyncAllActiveCalendarsCommandHandler::class);
+    $this->syncCalendarsInUseHandler = mock(SyncCalendarsInUseCommandHandler::class);
     $this->subdivisionsHandler = mock(GetSubdivisionsGroupedByCalendarQueryHandler::class);
-    $this->activeCalendarsHandler = mock(GetActiveCalendarsForCountryCodesQueryHandler::class);
+    $this->calendarsForCountryCodesHandler = mock(GetCalendarsForCountryCodesQueryHandler::class);
     $this->holidaysForCalendarsHandler = mock(GetHolidaysForCalendarsBetweenQueryHandler::class);
     $this->syncableYearsHandler = mock(GetSyncableYearsQueryHandler::class);
 
@@ -38,9 +38,9 @@ beforeEach(function (): void {
         getAllCalendarsHandler: $this->getAllCalendarsHandler,
         toggleCalendarActiveHandler: $this->toggleCalendarActiveHandler,
         syncCalendarHandler: $this->syncCalendarHandler,
-        syncAllActiveCalendarsHandler: $this->syncAllActiveCalendarsHandler,
+        syncCalendarsInUseHandler: $this->syncCalendarsInUseHandler,
         subdivisionsHandler: $this->subdivisionsHandler,
-        activeCalendarsHandler: $this->activeCalendarsHandler,
+        calendarsForCountryCodesHandler: $this->calendarsForCountryCodesHandler,
         holidaysForCalendarsHandler: $this->holidaysForCalendarsHandler,
         syncableYearsHandler: $this->syncableYearsHandler,
     );
@@ -144,13 +144,13 @@ it('calls handler to sync calendar', function () {
     $this->facade->syncCalendar('US', 'United States', 2026);
 });
 
-it('calls handler to sync all active calendars', function () {
-    $this->syncAllActiveCalendarsHandler
+it('calls handler to sync calendars in use', function () {
+    $this->syncCalendarsInUseHandler
         ->expects('handle')
         ->once()
         ->with(2026);
 
-    $this->facade->syncAllActiveCalendars(2026);
+    $this->facade->syncCalendarsInUse(2026);
 });
 
 it('calls handler to get subdivisions grouped by calendar', function () {
@@ -169,18 +169,18 @@ it('calls handler to get subdivisions grouped by calendar', function () {
     expect($result)->toBe($expected);
 });
 
-it('calls handler to get active calendars for country codes', function () {
+it('calls handler to get calendars for country codes', function () {
     $countryCodes = ['US', 'DE'];
     $calendar1 = PublicHolidayCalendarDTOFixture::create(['countryCode' => 'US']);
     $calendar2 = PublicHolidayCalendarDTOFixture::create(['countryCode' => 'DE']);
 
-    $this->activeCalendarsHandler
+    $this->calendarsForCountryCodesHandler
         ->expects('handle')
         ->once()
         ->with($countryCodes)
         ->andReturn([$calendar1, $calendar2]);
 
-    $result = $this->facade->getActiveCalendarsForCountryCodes($countryCodes);
+    $result = $this->facade->getCalendarsForCountryCodes($countryCodes);
 
     expect($result)->toBe([$calendar1, $calendar2]);
 });

@@ -31,7 +31,7 @@ class SlackHolidayStatusRepository extends ServiceEntityRepository implements Sl
         $sql = <<<'SQL'
             SELECT h.id, h.date, h.description, h.is_global, h.counties, hc.country_code, u.id AS user_id
             FROM holiday h
-            INNER JOIN holiday_calendar hc ON hc.id = h.holiday_calendar_id AND hc.is_active = 1
+            INNER JOIN holiday_calendar hc ON hc.id = h.holiday_calendar_id
             INNER JOIN user u ON u.holiday_calendar_id = hc.id AND u.is_active = 1
             INNER JOIN user_slack_integration si ON si.user_id = u.id AND si.slack_member_id IS NOT NULL AND si.slack_status_sync_enabled = 1
             WHERE h.date = :day

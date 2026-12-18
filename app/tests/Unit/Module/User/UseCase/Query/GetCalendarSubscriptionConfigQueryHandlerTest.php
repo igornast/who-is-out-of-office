@@ -30,7 +30,7 @@ it('builds candidates from teammates and own + teammate country codes', function
     $this->userRepository->shouldReceive('findTeammatesOf')->with($userId)->andReturn([$teammate1, $teammate2]);
     $this->userRepository->shouldReceive('findManagementDescendants')->with($userId)->andReturn([]);
     $this->holidayFacade
-        ->shouldReceive('getActiveCalendarsForCountryCodes')
+        ->shouldReceive('getCalendarsForCountryCodes')
         ->withArgs(function (array $codes): bool {
             sort($codes);
 
@@ -63,7 +63,7 @@ it('returns stored selections as-is when non-null', function (): void {
     $this->userRepository->shouldReceive('findOneById')->with($userId)->andReturn($user);
     $this->userRepository->shouldReceive('findTeammatesOf')->with($userId)->andReturn([]);
     $this->userRepository->shouldReceive('findManagementDescendants')->with($userId)->andReturn([]);
-    $this->holidayFacade->shouldReceive('getActiveCalendarsForCountryCodes')->andReturn([]);
+    $this->holidayFacade->shouldReceive('getCalendarsForCountryCodes')->andReturn([]);
 
     $config = $this->handler->handle($userId);
 
@@ -80,7 +80,7 @@ it('filters null country codes before asking holiday facade', function (): void 
     $this->userRepository->shouldReceive('findTeammatesOf')->with($userId)->andReturn([]);
     $this->userRepository->shouldReceive('findManagementDescendants')->with($userId)->andReturn([]);
     $this->holidayFacade
-        ->shouldReceive('getActiveCalendarsForCountryCodes')
+        ->shouldReceive('getCalendarsForCountryCodes')
         ->with([])
         ->andReturn([]);
 
@@ -118,7 +118,7 @@ it('populates avatar fields (initials, colorIndex, raw profileImageUrl) on candi
     $this->userRepository->shouldReceive('findOneById')->with($userId)->andReturn($user);
     $this->userRepository->shouldReceive('findTeammatesOf')->with($userId)->andReturn([$withImage, $noImage]);
     $this->userRepository->shouldReceive('findManagementDescendants')->with($userId)->andReturn([]);
-    $this->holidayFacade->shouldReceive('getActiveCalendarsForCountryCodes')->andReturn([]);
+    $this->holidayFacade->shouldReceive('getCalendarsForCountryCodes')->andReturn([]);
 
     $config = $this->handler->handle($userId);
 

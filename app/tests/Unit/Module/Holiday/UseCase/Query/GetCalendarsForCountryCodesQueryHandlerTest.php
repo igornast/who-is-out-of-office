@@ -3,19 +3,19 @@
 declare(strict_types=1);
 
 use App\Module\Holiday\Repository\PublicHolidayCalendarRepositoryInterface;
-use App\Module\Holiday\UseCase\Query\GetActiveCalendarsForCountryCodesQueryHandler;
+use App\Module\Holiday\UseCase\Query\GetCalendarsForCountryCodesQueryHandler;
 use App\Tests\_fixtures\Shared\DTO\Holiday\PublicHolidayCalendarDTOFixture;
 
 beforeEach(function (): void {
     $this->repository = mock(PublicHolidayCalendarRepositoryInterface::class);
 
-    $this->handler = new GetActiveCalendarsForCountryCodesQueryHandler(
+    $this->handler = new GetCalendarsForCountryCodesQueryHandler(
         calendarRepository: $this->repository
     );
 });
 
 it('returns empty array without calling repository for empty input', function () {
-    $this->repository->shouldNotReceive('findActiveByCountryCodes');
+    $this->repository->shouldNotReceive('findByCountryCodes');
 
     $result = $this->handler->handle([]);
 
@@ -26,7 +26,7 @@ it('filters out null and empty country codes before calling repository', functio
     $calendar = PublicHolidayCalendarDTOFixture::create(['countryCode' => 'US']);
 
     $this->repository
-        ->expects('findActiveByCountryCodes')
+        ->expects('findByCountryCodes')
         ->once()
         ->with(['US'])
         ->andReturn([$calendar]);
@@ -41,7 +41,7 @@ it('passes through valid country codes to repository', function () {
     $calendar2 = PublicHolidayCalendarDTOFixture::create(['countryCode' => 'DE']);
 
     $this->repository
-        ->expects('findActiveByCountryCodes')
+        ->expects('findByCountryCodes')
         ->once()
         ->with(['US', 'DE'])
         ->andReturn([$calendar1, $calendar2]);

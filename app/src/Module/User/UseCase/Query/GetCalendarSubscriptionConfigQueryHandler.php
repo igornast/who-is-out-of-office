@@ -40,7 +40,7 @@ class GetCalendarSubscriptionConfigQueryHandler
             |> array_unique(...)
             |> array_values(...);
 
-        $calendars = $this->holidayFacade->getActiveCalendarsForCountryCodes($countryCodes);
+        $calendars = $this->holidayFacade->getCalendarsForCountryCodes($countryCodes);
 
         /** @var array<string, UserDTO> $usersById */
         $usersById = [];

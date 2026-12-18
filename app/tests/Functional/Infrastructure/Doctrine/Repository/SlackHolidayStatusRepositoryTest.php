@@ -161,12 +161,13 @@ it('excludes inactive users, disabled sync, missing slack integration and synced
         ->and($userIds)->not->toContain($this->userIds['onLeave']);
 });
 
-it('excludes holidays from inactive calendars', function (): void {
+it('returns holidays of an inactive calendar to users who still have it selected', function (): void {
     $results = $this->repository->findCandidatesForDay($this->today);
-    $userIds = array_map(fn ($candidate) => $candidate->user->id, $results);
+    $veeCandidates = array_values(array_filter($results, fn ($item) => $item->user->id === $this->userIds['veeUser']));
 
-    expect($userIds)->toContain($this->userIds['plain'])
-        ->and($userIds)->not->toContain($this->userIds['veeUser']);
+    expect($veeCandidates)->toHaveCount(1)
+        ->and($veeCandidates[0]->countryCode)->toBe('ZV')
+        ->and(array_map(fn ($holiday) => $holiday->description, $veeCandidates[0]->holidays))->toBe(['Vee Day']);
 });
 
 it('returns slack member id on candidate users', function (): void {

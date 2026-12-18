@@ -470,6 +470,7 @@ crud:
     holiday_calendar:
         index:
             title: Public Holidays
+            help: "Inactive calendars can't be picked any more. Users who already have one keep it, and it is still synced every year."
         detail:
             title: Holiday Calendar Details
         field:

@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use App\Module\Holiday\Repository\PublicHolidayCalendarRepositoryInterface;
-use App\Module\Holiday\UseCase\Command\SyncAllActiveCalendarsCommandHandler;
+use App\Module\Holiday\UseCase\Command\SyncCalendarsInUseCommandHandler;
 use App\Module\Holiday\UseCase\Command\SyncCalendarCommandHandler;
 use App\Tests\_fixtures\Shared\DTO\Holiday\PublicHolidayCalendarDTOFixture;
 
@@ -11,13 +11,13 @@ beforeEach(function (): void {
     $this->repository = mock(PublicHolidayCalendarRepositoryInterface::class);
     $this->syncHandler = mock(SyncCalendarCommandHandler::class);
 
-    $this->handler = new SyncAllActiveCalendarsCommandHandler(
+    $this->handler = new SyncCalendarsInUseCommandHandler(
         calendarRepository: $this->repository,
         syncCalendarHandler: $this->syncHandler
     );
 });
 
-it('syncs only active calendars', function () {
+it('syncs every calendar the repository returns as in use, inactive ones included', function () {
     $activeCalendar = PublicHolidayCalendarDTOFixture::create([
         'countryCode' => 'US',
         'countryName' => 'United States',
@@ -30,7 +30,7 @@ it('syncs only active calendars', function () {
     ]);
 
     $this->repository
-        ->expects('findAll')
+        ->expects('findActiveOrSelectedByUser')
         ->once()
         ->andReturn([$activeCalendar, $inactiveCalendar]);
 
@@ -39,36 +39,17 @@ it('syncs only active calendars', function () {
         ->once()
         ->with('US', 'United States', 2026);
 
-    $this->handler->handle(2026);
-});
-
-it('syncs all active calendars', function () {
-    $calendar1 = PublicHolidayCalendarDTOFixture::create([
-        'countryCode' => 'US',
-        'countryName' => 'United States',
-        'isActive' => true,
-    ]);
-    $calendar2 = PublicHolidayCalendarDTOFixture::create([
-        'countryCode' => 'NG',
-        'countryName' => 'Nigeria',
-        'isActive' => true,
-    ]);
-
-    $this->repository
-        ->expects('findAll')
-        ->once()
-        ->andReturn([$calendar1, $calendar2]);
-
     $this->syncHandler
         ->expects('handle')
-        ->twice();
+        ->once()
+        ->with('GB', 'United Kingdom', 2026);
 
     $this->handler->handle(2026);
 });
 
 it('does nothing when no calendars exist', function () {
     $this->repository
-        ->expects('findAll')
+        ->expects('findActiveOrSelectedByUser')
         ->once()
         ->andReturn([]);
 
