@@ -54,6 +54,16 @@ function batchActionForm(Crawler $crawler, string $action, string $entityId): ar
     ];
 }
 
+it('tells admins that users keep an inactive calendar they already have', function (): void {
+    $this->client->loginUser($this->admin);
+    $crawler = $this->client->request('GET', '/app/dashboard/settings/public-holidays');
+    $expected = static::getContainer()->get('translator')->trans('crud.holiday_calendar.index.help', domain: 'admin');
+
+    expect($this->client->getResponse()->getStatusCode())->toBe(200)
+        ->and($expected)->not->toBe('crud.holiday_calendar.index.help')
+        ->and($crawler->filter('.content-help-message')->text())->toBe($expected);
+});
+
 it('allows an admin to toggle a holiday calendar only through POST', function (): void {
     $calendar = $this->em->getRepository(HolidayCalendar::class)->findOneBy(['countryCode' => 'DE']);
     $initialState = $calendar->isActive;

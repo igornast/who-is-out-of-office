@@ -6,7 +6,7 @@ namespace App\Module\Holiday\UseCase\Command;
 
 use App\Module\Holiday\Repository\PublicHolidayCalendarRepositoryInterface;
 
-class SyncAllActiveCalendarsCommandHandler
+class SyncCalendarsInUseCommandHandler
 {
     public function __construct(
         private readonly PublicHolidayCalendarRepositoryInterface $calendarRepository,
@@ -16,13 +16,9 @@ class SyncAllActiveCalendarsCommandHandler
 
     public function handle(int $year): void
     {
-        $calendars = $this->calendarRepository->findAll();
+        $calendars = $this->calendarRepository->findActiveOrSelectedByUser();
 
         foreach ($calendars as $calendar) {
-            if (!$calendar->isActive) {
-                continue;
-            }
-
             $this->syncCalendarHandler->handle($calendar->countryCode, $calendar->countryName, $year);
         }
     }

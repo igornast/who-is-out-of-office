@@ -116,8 +116,11 @@ php app/bin/console app:holiday:import DE Germany <year>
 
 Here, `<year>` is the current or the next year.
 
-On 1 January the worker syncs every active calendar for the new year, so you don't have to
-remember it. If people book leave for next year before that, sync next year by hand.
+On 1 January the worker syncs every active calendar for the new year, plus every inactive calendar
+that a user still has selected, so you don't have to remember it. If people book leave for next
+year before then, sync next year by hand. An inactive calendar can't be picked in Profile Settings,
+but users who already have it keep using it everywhere: leave days, Slack, iCal and the calendar
+view.
 
 ## Frontend and assets
 

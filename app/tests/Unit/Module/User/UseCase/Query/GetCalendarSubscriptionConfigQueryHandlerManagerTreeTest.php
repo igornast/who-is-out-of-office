@@ -26,7 +26,7 @@ it('marks candidates with isManager and reportIds and emits topLevelIds', functi
     $this->userRepository->shouldReceive('findOneById')->with($userId)->andReturn($user);
     $this->userRepository->shouldReceive('findTeammatesOf')->with($userId)->andReturn([$peer, $subManager]);
     $this->userRepository->shouldReceive('findManagementDescendants')->with($userId)->andReturn([$subManager, $leafReport]);
-    $this->holidayFacade->shouldReceive('getActiveCalendarsForCountryCodes')->andReturn([]);
+    $this->holidayFacade->shouldReceive('getCalendarsForCountryCodes')->andReturn([]);
 
     $config = $this->handler->handle($userId);
 
@@ -58,7 +58,7 @@ it('does not expose the current user own manager as expandable for a regular mem
     $this->userRepository->shouldReceive('findOneById')->with($userId)->andReturn($user);
     $this->userRepository->shouldReceive('findTeammatesOf')->with($userId)->andReturn([$manager, $peerA, $peerB]);
     $this->userRepository->shouldReceive('findManagementDescendants')->with($userId)->andReturn([]);
-    $this->holidayFacade->shouldReceive('getActiveCalendarsForCountryCodes')->andReturn([]);
+    $this->holidayFacade->shouldReceive('getCalendarsForCountryCodes')->andReturn([]);
 
     $config = $this->handler->handle($userId);
 
@@ -82,7 +82,7 @@ it('deduplicates a user appearing in both teammates and descendants', function (
     $this->userRepository->shouldReceive('findOneById')->with($userId)->andReturn($user);
     $this->userRepository->shouldReceive('findTeammatesOf')->with($userId)->andReturn([$report]);
     $this->userRepository->shouldReceive('findManagementDescendants')->with($userId)->andReturn([$report]);
-    $this->holidayFacade->shouldReceive('getActiveCalendarsForCountryCodes')->andReturn([]);
+    $this->holidayFacade->shouldReceive('getCalendarsForCountryCodes')->andReturn([]);
 
     $config = $this->handler->handle($userId);
 
@@ -101,7 +101,7 @@ it('computes myTeamMemberIds as the current users direct reports only', function
     $this->userRepository->shouldReceive('findOneById')->with($userId)->andReturn($user);
     $this->userRepository->shouldReceive('findTeammatesOf')->with($userId)->andReturn([$peer, $directReportA, $directReportB]);
     $this->userRepository->shouldReceive('findManagementDescendants')->with($userId)->andReturn([$directReportA, $directReportB]);
-    $this->holidayFacade->shouldReceive('getActiveCalendarsForCountryCodes')->andReturn([]);
+    $this->holidayFacade->shouldReceive('getCalendarsForCountryCodes')->andReturn([]);
 
     $config = $this->handler->handle($userId);
 
@@ -122,7 +122,7 @@ it('returns an empty myTeamMemberIds for a member with no direct reports', funct
     $this->userRepository->shouldReceive('findOneById')->with($userId)->andReturn($user);
     $this->userRepository->shouldReceive('findTeammatesOf')->with($userId)->andReturn([$manager, $peer]);
     $this->userRepository->shouldReceive('findManagementDescendants')->with($userId)->andReturn([]);
-    $this->holidayFacade->shouldReceive('getActiveCalendarsForCountryCodes')->andReturn([]);
+    $this->holidayFacade->shouldReceive('getCalendarsForCountryCodes')->andReturn([]);
 
     $config = $this->handler->handle($userId);
 

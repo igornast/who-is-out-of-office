@@ -24,6 +24,11 @@ interface PublicHolidayCalendarRepositoryInterface
      */
     public function findAll(): array;
 
+    /**
+     * @return PublicHolidayCalendarDTO[]
+     */
+    public function findActiveOrSelectedByUser(): array;
+
     public function updateActive(string $calendarId, bool $isActive): void;
 
     /**
@@ -31,5 +36,5 @@ interface PublicHolidayCalendarRepositoryInterface
      *
      * @return PublicHolidayCalendarDTO[]
      */
-    public function findActiveByCountryCodes(array $countryCodes): array;
+    public function findByCountryCodes(array $countryCodes): array;
 }

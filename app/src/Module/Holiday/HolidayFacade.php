@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Module\Holiday;
 
-use App\Module\Holiday\UseCase\Command\SyncAllActiveCalendarsCommandHandler;
+use App\Module\Holiday\UseCase\Command\SyncCalendarsInUseCommandHandler;
 use App\Module\Holiday\UseCase\Command\SyncCalendarCommandHandler;
 use App\Module\Holiday\UseCase\Command\ToggleCalendarActiveCommandHandler;
-use App\Module\Holiday\UseCase\Query\GetActiveCalendarsForCountryCodesQueryHandler;
+use App\Module\Holiday\UseCase\Query\GetCalendarsForCountryCodesQueryHandler;
 use App\Module\Holiday\UseCase\Query\GetAllCalendarsQueryHandler;
 use App\Module\Holiday\UseCase\Query\GetHolidaysForCalendarsBetweenQueryHandler;
 use App\Module\Holiday\UseCase\Query\GetHolidayCalendarForCountryQueryHandler;
@@ -29,9 +29,9 @@ final class HolidayFacade implements HolidayFacadeInterface
         private readonly GetAllCalendarsQueryHandler $getAllCalendarsHandler,
         private readonly ToggleCalendarActiveCommandHandler $toggleCalendarActiveHandler,
         private readonly SyncCalendarCommandHandler $syncCalendarHandler,
-        private readonly SyncAllActiveCalendarsCommandHandler $syncAllActiveCalendarsHandler,
+        private readonly SyncCalendarsInUseCommandHandler $syncCalendarsInUseHandler,
         private readonly GetSubdivisionsGroupedByCalendarQueryHandler $subdivisionsHandler,
-        private readonly GetActiveCalendarsForCountryCodesQueryHandler $activeCalendarsHandler,
+        private readonly GetCalendarsForCountryCodesQueryHandler $calendarsForCountryCodesHandler,
         private readonly GetHolidaysForCalendarsBetweenQueryHandler $holidaysForCalendarsHandler,
         private readonly GetSyncableYearsQueryHandler $syncableYearsHandler,
     ) {
@@ -82,9 +82,9 @@ final class HolidayFacade implements HolidayFacadeInterface
         return $this->syncableYearsHandler->handle();
     }
 
-    public function syncAllActiveCalendars(int $year): void
+    public function syncCalendarsInUse(int $year): void
     {
-        $this->syncAllActiveCalendarsHandler->handle($year);
+        $this->syncCalendarsInUseHandler->handle($year);
     }
 
     /**
@@ -100,9 +100,9 @@ final class HolidayFacade implements HolidayFacadeInterface
      *
      * @return PublicHolidayCalendarDTO[]
      */
-    public function getActiveCalendarsForCountryCodes(array $countryCodes): array
+    public function getCalendarsForCountryCodes(array $countryCodes): array
     {
-        return $this->activeCalendarsHandler->handle($countryCodes);
+        return $this->calendarsForCountryCodesHandler->handle($countryCodes);
     }
 
     /**

@@ -6,6 +6,7 @@ namespace App\Infrastructure\Doctrine\Repository;
 
 use App\Infrastructure\Doctrine\Entity\Holiday;
 use App\Infrastructure\Doctrine\Entity\HolidayCalendar;
+use App\Infrastructure\Doctrine\Entity\User;
 use App\Module\Holiday\Repository\PublicHolidayCalendarRepositoryInterface;
 use App\Shared\DTO\Holiday\HolidayReconciliationDTO;
 use App\Shared\DTO\Holiday\PublicHolidayCalendarDTO;
@@ -118,6 +119,22 @@ class PublicHolidayCalendarRepository extends ServiceEntityRepository implements
         );
     }
 
+    /**
+     * @return PublicHolidayCalendarDTO[]
+     */
+    public function findActiveOrSelectedByUser(): array
+    {
+        $items = $this->createQueryBuilder('c')
+            ->where('c.isActive = :active')
+            ->orWhere(sprintf('EXISTS (SELECT u.id FROM %s u WHERE u.holidayCalendar = c)', User::class))
+            ->setParameter('active', true)
+            ->orderBy('c.countryName', 'ASC')
+            ->getQuery()
+            ->getResult();
+
+        return array_map(fn (HolidayCalendar $c) => PublicHolidayCalendarDTO::fromEntity($c), $items);
+    }
+
     public function updateActive(string $calendarId, bool $isActive): void
     {
         $entityManager = $this->getEntityManager();
@@ -136,16 +153,14 @@ class PublicHolidayCalendarRepository extends ServiceEntityRepository implements
      *
      * @return PublicHolidayCalendarDTO[]
      */
-    public function findActiveByCountryCodes(array $countryCodes): array
+    public function findByCountryCodes(array $countryCodes): array
     {
         if ([] === $countryCodes) {
             return [];
         }
 
         $items = $this->createQueryBuilder('c')
-            ->where('c.isActive = :active')
-            ->andWhere('c.countryCode IN (:codes)')
-            ->setParameter('active', true)
+            ->where('c.countryCode IN (:codes)')
             ->setParameter('codes', array_values(array_unique($countryCodes)))
             ->orderBy('c.countryName', 'ASC')
             ->getQuery()

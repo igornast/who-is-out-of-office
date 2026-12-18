@@ -7,7 +7,7 @@ namespace App\Module\Holiday\UseCase\Query;
 use App\Module\Holiday\Repository\PublicHolidayCalendarRepositoryInterface;
 use App\Shared\DTO\Holiday\PublicHolidayCalendarDTO;
 
-class GetActiveCalendarsForCountryCodesQueryHandler
+class GetCalendarsForCountryCodesQueryHandler
 {
     public function __construct(
         private readonly PublicHolidayCalendarRepositoryInterface $calendarRepository,
@@ -30,6 +30,6 @@ class GetActiveCalendarsForCountryCodesQueryHandler
             return [];
         }
 
-        return $this->calendarRepository->findActiveByCountryCodes($filtered);
+        return $this->calendarRepository->findByCountryCodes($filtered);
     }
 }

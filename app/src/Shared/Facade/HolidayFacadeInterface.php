@@ -34,7 +34,7 @@ interface HolidayFacadeInterface
     /** @return list<int> */
     public function getSyncableYears(): array;
 
-    public function syncAllActiveCalendars(int $year): void;
+    public function syncCalendarsInUse(int $year): void;
 
     /**
      * @return array<string, string[]> Map of calendar ID to sorted subdivision codes
@@ -46,7 +46,7 @@ interface HolidayFacadeInterface
      *
      * @return PublicHolidayCalendarDTO[]
      */
-    public function getActiveCalendarsForCountryCodes(array $countryCodes): array;
+    public function getCalendarsForCountryCodes(array $countryCodes): array;
 
     /**
      * @param list<string> $calendarIds

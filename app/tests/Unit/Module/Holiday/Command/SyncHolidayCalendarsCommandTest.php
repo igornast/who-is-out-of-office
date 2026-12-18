@@ -12,11 +12,11 @@ beforeEach(function (): void {
     $this->command = new SyncHolidayCalendarsCommand(holidayFacade: $this->holidayFacade);
 });
 
-it('syncs all active calendars for current year', function () {
+it('syncs calendars in use for current year', function () {
     $currentYear = (int) (new DateTimeImmutable())->format('Y');
 
     $this->holidayFacade
-        ->expects('syncAllActiveCalendars')
+        ->expects('syncCalendarsInUse')
         ->once()
         ->with($currentYear);
 

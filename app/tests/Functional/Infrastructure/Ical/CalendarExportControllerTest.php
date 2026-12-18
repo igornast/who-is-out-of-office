@@ -127,6 +127,39 @@ it('auto config (null/null) includes holiday events for user holiday calendar co
     }
 });
 
+it('auto config (null/null) includes holidays of the user\'s inactive calendar', function (): void {
+    $holidayCalendar = $this->em->getRepository(HolidayCalendar::class)->findOneBy(['countryCode' => 'DE']);
+    $holiday = new Holiday(
+        id: Uuid::uuid4(),
+        description: 'Inactive calendar holiday',
+        date: new DateTimeImmutable('+20 days')->setTime(0, 0),
+        holidayCalendar: $holidayCalendar,
+    );
+    $holidayCalendar->isActive = false;
+    $this->em->persist($holiday);
+
+    $this->manager->calendarSubscriptionTeamMemberIds = null;
+    $this->manager->calendarSubscriptionHolidayCalendarIds = null;
+    $this->em->flush();
+
+    try {
+        $userDTO = UserDTO::fromEntity($this->manager);
+        $url = $this->urlGenerator->generateForUser($userDTO);
+        $path = parse_url($url, PHP_URL_PATH);
+
+        $this->client->request('GET', $path);
+        $response = $this->client->getResponse();
+
+        expect($response->getStatusCode())->toBe(200)
+            ->and($response->getContent())
+            ->toContain('Inactive calendar holiday');
+    } finally {
+        $this->em->remove($holiday);
+        $holidayCalendar->isActive = true;
+        $this->em->flush();
+    }
+});
+
 it('auto config (null/null) includes teammate-country holiday calendars', function (): void {
     // user_2 (Petra, DE calendar) has teammates user_3/4/6 on holiday_calendar_fr.
     // holiday_calendar_fr has holiday_1 (Bastille Day, +15 days from today) — firmly in window.

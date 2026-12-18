@@ -10,7 +10,7 @@ use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Scheduler\Attribute\AsCronTask;
 
 #[
-    AsCommand(name: 'app:holiday:sync', description: 'Sync all active holiday calendars for the current year'),
+    AsCommand(name: 'app:holiday:sync', description: 'Sync the holiday calendars in use (active, or selected by a user) for the current year'),
     AsCronTask(expression: '0 2 1 1 *'),
 ]
 class SyncHolidayCalendarsCommand
@@ -23,7 +23,7 @@ class SyncHolidayCalendarsCommand
     {
         $currentYear = (int) new \DateTimeImmutable()->format('Y');
 
-        $this->holidayFacade->syncAllActiveCalendars($currentYear);
+        $this->holidayFacade->syncCalendarsInUse($currentYear);
 
         return Command::SUCCESS;
     }
