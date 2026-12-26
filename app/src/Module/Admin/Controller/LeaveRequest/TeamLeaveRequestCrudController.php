@@ -9,7 +9,9 @@ use App\Infrastructure\Doctrine\Entity\LeaveRequestType;
 use App\Infrastructure\Doctrine\Entity\User;
 use App\Module\Admin\Controller\AppAbstractCrudController;
 use App\Module\Admin\Service\LeaveRequestDecisionService;
+use App\Shared\DTO\LeaveRequest\LeaveRequestDTO;
 use App\Shared\DTO\UserDTO;
+use App\Shared\Enum\LeaveRequestPermission;
 use App\Shared\Enum\LeaveRequestStatusEnum;
 use App\Shared\Facade\LeaveRequestFacadeInterface;
 use Doctrine\ORM\QueryBuilder;
@@ -20,6 +22,7 @@ use EasyCorp\Bundle\EasyAdminBundle\Config\Action;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Actions;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Crud;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Filters;
+use EasyCorp\Bundle\EasyAdminBundle\Config\KeyValueStore;
 use EasyCorp\Bundle\EasyAdminBundle\Context\AdminContext;
 use EasyCorp\Bundle\EasyAdminBundle\Dto\BatchActionDto;
 use EasyCorp\Bundle\EasyAdminBundle\Dto\EntityDto;
@@ -159,6 +162,18 @@ class TeamLeaveRequestCrudController extends AppAbstractCrudController
             $batchActionDto,
             LeaveRequestStatusEnum::Rejected,
         );
+    }
+
+    /**
+     * @param AdminContext<LeaveRequest> $context
+     */
+    public function detail(AdminContext $context): KeyValueStore|Response
+    {
+        $leaveRequest = $context->getEntity()->getInstance() ?? throw $this->createNotFoundException();
+
+        $this->denyAccessUnlessGranted(LeaveRequestPermission::ViewTeam->value, LeaveRequestDTO::fromEntity($leaveRequest));
+
+        return parent::detail($context);
     }
 
     public function configureFields(string $pageName): iterable

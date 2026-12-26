@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 use App\Infrastructure\Doctrine\Entity\BalanceLedgerEntry;
 use App\Infrastructure\Doctrine\Entity\LeaveRequest;
+use App\Infrastructure\Doctrine\Entity\LeaveRequestType;
 use App\Infrastructure\Doctrine\Entity\User;
-use App\Infrastructure\Doctrine\Entity\UserSlackIntegration;
 use App\Infrastructure\Slack\DTO\Slack\InteractiveNotificationDTO;
 use App\Infrastructure\Slack\UseCase\Command\UpdateLeaveRequestWithInteractiveNotificationCommandHandler;
 use App\Shared\Enum\BalanceLedgerEntryTypeEnum;
@@ -14,28 +14,52 @@ use App\Shared\Enum\LeaveRequestStatusEnum;
 use App\Shared\Facade\UserFacadeInterface;
 use App\Shared\Handler\User\Command\RecordBalanceChangeCommand;
 use Doctrine\ORM\EntityManagerInterface;
+use Ramsey\Uuid\Uuid;
 
 beforeEach(function (): void {
     self::bootKernel();
     $this->em = self::getContainer()->get(EntityManagerInterface::class);
     $this->handler = self::getContainer()->get(UpdateLeaveRequestWithInteractiveNotificationCommandHandler::class);
+    $connection = $this->em->getConnection();
+    $this->originalBalance = (int) $connection->fetchOne('SELECT current_leave_balance FROM user WHERE email = ?', ['user@whoisooo.app']);
+    $connection->executeStatement('UPDATE user SET current_leave_balance = ? WHERE email = ?', [24, 'user@whoisooo.app']);
+    $users = $this->em->getRepository(User::class);
+    $vacationType = $this->em->getRepository(LeaveRequestType::class)->findOneBy(['name' => 'Vacation']);
+
+    $this->leaveRequest = new LeaveRequest(
+        id: Uuid::uuid4(),
+        user: $users->findOneBy(['email' => 'user@whoisooo.app']),
+        status: LeaveRequestStatusEnum::Pending,
+        leaveType: $vacationType,
+        startDate: new DateTimeImmutable('+30 days'),
+        endDate: new DateTimeImmutable('+34 days'),
+        workDays: 5,
+    );
+    $this->em->persist($this->leaveRequest);
+    $this->em->flush();
+
+    $this->reviewer = $users->findOneBy(['email' => 'elena.novak@whoisooo.app']);
+    self::getContainer()->get(UserFacadeInterface::class)->updateSlackMemberId($this->reviewer->id->toString(), 'U-BALANCE-REVIEWER');
 });
 
 afterEach(function (): void {
+    $this->em->getConnection()->executeStatement('UPDATE user SET current_leave_balance = ? WHERE email = ?', [$this->originalBalance, 'user@whoisooo.app']);
+    $this->em->clear();
+
+    $entries = $this->em->getRepository(BalanceLedgerEntry::class)->findBy(['leaveRequest' => $this->leaveRequest->id->toString()]);
+    foreach ($entries as $entry) {
+        $this->em->remove($entry);
+    }
+    $this->em->remove($this->em->find(LeaveRequest::class, $this->leaveRequest->id));
+    $this->em->flush();
+
+    self::getContainer()->get(UserFacadeInterface::class)->disconnectSlack($this->reviewer->id->toString());
+
     self::ensureKernelShutdown();
 });
 
 it('keeps the rejected request and writes a Slack-sourced restoration entry', function () {
-    $leaveRequest = $this->em->createQueryBuilder()
-        ->select('leaveRequest')
-        ->from(LeaveRequest::class, 'leaveRequest')
-        ->join('leaveRequest.leaveType', 'leaveType')
-        ->where('leaveRequest.status = :status')
-        ->andWhere('leaveType.isAffectingBalance = true')
-        ->setParameter('status', LeaveRequestStatusEnum::Pending)
-        ->setMaxResults(1)
-        ->getQuery()
-        ->getOneOrNullResult();
+    $leaveRequest = $this->leaveRequest;
 
     expect($leaveRequest)->toBeInstanceOf(LeaveRequest::class);
 
@@ -52,19 +76,7 @@ it('keeps the rejected request and writes a Slack-sourced restoration entry', fu
         source: BalanceLedgerSourceEnum::App,
         leaveRequestId: $requestId,
     ));
-    $actor = $this->em->createQueryBuilder()
-        ->select('user')
-        ->from(User::class, 'user')
-        ->where('user.id != :requesterId')
-        ->setParameter('requesterId', $userId)
-        ->setMaxResults(1)
-        ->getQuery()
-        ->getSingleResult();
-    $slackMemberId = 'U-BALANCE-REVIEWER';
-    $slackIntegration = new UserSlackIntegration($actor, $slackMemberId);
-    $actor->slackIntegration = $slackIntegration;
-    $this->em->persist($slackIntegration);
-    $this->em->flush();
+    $actor = $this->reviewer;
 
     $notification = new InteractiveNotificationDTO(
         status: LeaveRequestStatusEnum::Rejected,
@@ -72,7 +84,7 @@ it('keeps the rejected request and writes a Slack-sourced restoration entry', fu
         identifier: $requestId,
         channel: 'C0000000000',
         responseUrl: null,
-        memberId: $slackMemberId,
+        memberId: 'U-BALANCE-REVIEWER',
     );
 
     $firstResult = $this->handler->handle($notification);

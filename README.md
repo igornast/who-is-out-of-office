@@ -182,9 +182,15 @@ check is in the `RequestVerifier` class in the Slack module.
 ### Approvals from Slack
 
 When someone submits a leave request, the bot posts it to the approval channel with Approve and
-Reject buttons. A manager's click sends a `block_actions` payload to the interactive endpoint.
-The app verifies the Slack signature, reads the button's `value`, updates the leave request, and
-edits the original Slack message to show the outcome.
+Reject buttons. A click sends a `block_actions` payload to the interactive endpoint. The app
+verifies the Slack signature, finds the user with that Slack member ID and applies the same rule
+as the web app: admins can decide on any request except their own, and managers on requests from
+their direct reports. Then it updates the leave request and edits the original Slack message to
+show the outcome.
+
+Admins and managers have to add their Slack member ID before they can decide from Slack. It's in
+Profile Settings, under Connected Services. If someone who can't decide clicks a button, the
+request and the message stay as they are, and only that person sees a reply that says why.
 
 Users who have added their Slack member ID to their profile and enabled the app in Slack also
 get a direct message from the bot when their request is approved or rejected.

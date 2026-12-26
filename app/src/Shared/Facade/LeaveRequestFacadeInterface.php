@@ -10,6 +10,7 @@ use App\Shared\DTO\Dashboard\LeaveBalanceDTO;
 use App\Shared\DTO\LeaveRequest\LeaveRequestDTO;
 use App\Shared\DTO\LeaveRequest\LeaveRequestSubmissionCheckDTO;
 use App\Shared\DTO\LeaveRequest\LeaveRequestTypeDTO;
+use App\Shared\DTO\UserDTO;
 use App\Shared\Enum\LeaveRequestStatusEnum;
 use App\Shared\Enum\BalanceLedgerSourceEnum;
 use App\Shared\Handler\LeaveRequest\Command\SubmitLeaveRequestCommand;
@@ -21,6 +22,8 @@ interface LeaveRequestFacadeInterface
     public function calculateWorkDays(CalculateWorkdaysQuery $query): int;
 
     public function getById(string $id): ?LeaveRequestDTO;
+
+    public function canDecide(UserDTO $user, LeaveRequestDTO $leaveRequest): bool;
 
     public function getLeaveTypeById(string $id): ?LeaveRequestTypeDTO;
 

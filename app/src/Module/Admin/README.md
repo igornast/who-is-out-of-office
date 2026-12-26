@@ -92,8 +92,8 @@ Admin/
 
 | Controller | Route | Access | Description |
 |---|---|---|---|
-| `LeaveRequestCrudController` | CRUD `/leave-request` | `ROLE_USER` | User's own leave requests (admins see all) |
-| `TeamLeaveRequestCrudController` | CRUD `/team/leave-requests` | `ROLE_ADMIN` or `ROLE_MANAGER` | Team leave requests with approve/reject/batch actions |
+| `LeaveRequestCrudController` | CRUD `/leave-request` | `ROLE_USER` | User's own leave requests (admins see all). A detail page opens for any signed-in user while the request is pending or approved, otherwise only for the employee, their manager and admins |
+| `TeamLeaveRequestCrudController` | CRUD `/team/leave-requests` | `ROLE_ADMIN` or `ROLE_MANAGER` | Team leave requests with approve/reject/batch actions. A detail page opens only for admins and the employee's manager |
 | `LeaveRequestActionController` | `/app/leave-request/{id}/withdraw` | Voter | Withdraw a leave request through `LeaveRequestFacade::withdraw()` (POST) |
 | | `/app/leave-request/{id}/approve` | Voter | Approve a leave request (POST) |
 | | `/app/leave-request/{id}/reject` | Voter | Reject a leave request (POST) |
@@ -190,6 +190,8 @@ The module scopes data visibility based on user role:
 | `ROLE_ADMIN` | All users, all data | All users | All requests |
 | `ROLE_MANAGER` | Direct reports only | Direct reports only | Team requests |
 | `ROLE_USER` | Own data only | — | Own requests |
+
+The Leave Requests column describes the lists. Detail pages check the particular request, as described under [Leave Requests](#leave-requests).
 
 `DashboardController::getTeamUserIds()` returns `null` for admins (global scope) or an array of direct report IDs for managers.
 

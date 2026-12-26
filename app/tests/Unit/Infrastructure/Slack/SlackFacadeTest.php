@@ -3,11 +3,14 @@
 declare(strict_types=1);
 
 use App\Infrastructure\Slack\DTO\Slack\InteractiveNotificationDTO;
+use App\Infrastructure\Slack\Enum\LeaveRequestDecisionViolationEnum;
+use App\Infrastructure\Slack\Exception\LeaveRequestDecisionRefusedException;
 use App\Infrastructure\Slack\SlackFacade;
 use App\Infrastructure\Slack\UseCase\Command\NotifyNewLeaveRequestCommandHandler;
 use App\Infrastructure\Slack\UseCase\Command\NotifyUserLeaveRequestStatusChangeCommandHandler;
 use App\Infrastructure\Slack\UseCase\Command\RevokeSlackAdminTokenCommandHandler;
 use App\Infrastructure\Slack\UseCase\Command\SendChangeConfirmationToAbsenceChannelCommandHandler;
+use App\Infrastructure\Slack\UseCase\Command\SendDecisionRefusalCommandHandler;
 use App\Infrastructure\Slack\UseCase\Command\StoreSlackAdminTokenCommandHandler;
 use App\Infrastructure\Slack\UseCase\Command\SyncSlackStatusesCommandHandler;
 use App\Infrastructure\Slack\UseCase\Command\UpdateAutoApprovedSlackNotificationCommandHandler;
@@ -21,6 +24,7 @@ beforeEach(function (): void {
     $this->notifyNewLeaveRequestHandler = mock(NotifyNewLeaveRequestCommandHandler::class);
     $this->updateLeaveRequestWithNotificationHandler = mock(UpdateLeaveRequestWithInteractiveNotificationCommandHandler::class);
     $this->sendConfirmationToChannelHandler = mock(SendChangeConfirmationToAbsenceChannelCommandHandler::class);
+    $this->sendDecisionRefusalHandler = mock(SendDecisionRefusalCommandHandler::class);
     $this->notifyUserLeaveRequestStatusChanged = mock(NotifyUserLeaveRequestStatusChangeCommandHandler::class);
     $this->weeklyNotificationHandler = mock(WeeklyDigestNotificationCommandHandler::class);
     $this->updateAutoApprovedSlackNotificationHandler = mock(UpdateAutoApprovedSlackNotificationCommandHandler::class);
@@ -34,6 +38,7 @@ beforeEach(function (): void {
         notifyNewLeaveRequestHandler: $this->notifyNewLeaveRequestHandler,
         updateLeaveRequestWithNotificationHandler: $this->updateLeaveRequestWithNotificationHandler,
         sendConfirmationToChannelHandler: $this->sendConfirmationToChannelHandler,
+        sendDecisionRefusalHandler: $this->sendDecisionRefusalHandler,
         notifyUserLeaveRequestStatusChanged: $this->notifyUserLeaveRequestStatusChanged,
         weeklyNotificationHandler: $this->weeklyNotificationHandler,
         updateAutoApprovedSlackNotificationHandler: $this->updateAutoApprovedSlackNotificationHandler,
@@ -48,6 +53,7 @@ beforeEach(function (): void {
         notifyNewLeaveRequestHandler: $this->notifyNewLeaveRequestHandler,
         updateLeaveRequestWithNotificationHandler: $this->updateLeaveRequestWithNotificationHandler,
         sendConfirmationToChannelHandler: $this->sendConfirmationToChannelHandler,
+        sendDecisionRefusalHandler: $this->sendDecisionRefusalHandler,
         notifyUserLeaveRequestStatusChanged: $this->notifyUserLeaveRequestStatusChanged,
         weeklyNotificationHandler: $this->weeklyNotificationHandler,
         updateAutoApprovedSlackNotificationHandler: $this->updateAutoApprovedSlackNotificationHandler,
@@ -152,6 +158,31 @@ it('suppresses downstream notifications when the transition was already applied'
     expect($this->facade->handleInteractiveNotification($interactiveDTO))->toBeNull();
 });
 
+it('tells the person why and notifies nobody else when a decision is refused', function () {
+    $interactiveDTO = new InteractiveNotificationDTO(
+        status: LeaveRequestStatusEnum::Approved,
+        type: 'leave-request',
+        identifier: 'lr-1',
+        channel: 'C123',
+        responseUrl: 'https://hooks.slack.com/test',
+        memberId: 'U123',
+    );
+
+    $this->updateLeaveRequestWithNotificationHandler
+        ->expects('handle')
+        ->once()
+        ->with($interactiveDTO)
+        ->andThrow(new LeaveRequestDecisionRefusedException(LeaveRequestDecisionViolationEnum::NotAllowed));
+    $this->sendDecisionRefusalHandler
+        ->expects('handle')
+        ->once()
+        ->with(LeaveRequestDecisionViolationEnum::NotAllowed, $interactiveDTO);
+    $this->sendConfirmationToChannelHandler->expects('handle')->never();
+    $this->notifyUserLeaveRequestStatusChanged->expects('handle')->never();
+
+    expect($this->facade->handleInteractiveNotification($interactiveDTO))->toBeNull();
+});
+
 it('delegates notifyUserOnLeaveRequestChange to handler', function () {
     $dto = LeaveRequestDTOFixture::create();
 
@@ -238,6 +269,7 @@ it('ignores an interactive notification when Slack is disabled', function (): vo
 
     $this->updateLeaveRequestWithNotificationHandler->expects('handle')->never();
     $this->sendConfirmationToChannelHandler->expects('handle')->never();
+    $this->sendDecisionRefusalHandler->expects('handle')->never();
     $this->notifyUserLeaveRequestStatusChanged->expects('handle')->never();
 
     expect($this->disabledFacade->handleInteractiveNotification($interactiveDTO))->toBeNull();

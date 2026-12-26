@@ -311,6 +311,7 @@ All user-facing strings **must** use Symfony translations — never hardcode tex
 - `admin.en.yaml` — Admin panel labels, dashboard, settings
 - `messages.en.yaml` — General application messages
 - `users_messaging.en.yaml` — User notification messages
+- `slack.en.yaml` — Slack messages
 
 In Twig templates use the `|trans` filter with the appropriate domain:
 ```twig

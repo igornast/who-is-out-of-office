@@ -8,6 +8,7 @@ use App\Module\LeaveRequest\UseCase\Command\SubmitLeaveRequestCommandHandler;
 use App\Module\LeaveRequest\UseCase\Command\UpdateLeaveRequestWithBalanceCommandHandler;
 use App\Module\LeaveRequest\UseCase\Command\WithdrawLeaveRequestCommandHandler;
 use App\Module\LeaveRequest\UseCase\Query\CalculateWorkDaysQueryHandler;
+use App\Module\LeaveRequest\UseCase\Query\CanDecideLeaveRequestQueryHandler;
 use App\Module\LeaveRequest\UseCase\Query\CheckLeaveRequestSubmissionQueryHandler;
 use App\Module\LeaveRequest\UseCase\Query\CountAbsencesThisWeekQueryHandler;
 use App\Module\LeaveRequest\UseCase\Query\CountAllPendingRequestsQueryHandler;
@@ -39,6 +40,7 @@ use App\Shared\Handler\LeaveRequest\Command\WithdrawLeaveRequestCommand;
 use App\Shared\Handler\LeaveRequest\Query\CalculateWorkdaysQuery;
 use App\Tests\_fixtures\Shared\DTO\LeaveRequest\LeaveRequestDTOFixture;
 use App\Tests\_fixtures\Shared\DTO\LeaveRequest\LeaveRequestTypeDTOFixture;
+use App\Tests\_fixtures\Shared\DTO\UserDTOFixture;
 
 beforeEach(function (): void {
     $this->calculateWorkDaysHandler = mock(CalculateWorkDaysQueryHandler::class);
@@ -68,6 +70,7 @@ beforeEach(function (): void {
     $this->findSyncedNeedingClearHandler = mock(FindSyncedNeedingClearQueryHandler::class);
     $this->markExternalStatusSyncedHandler = mock(MarkExternalStatusSyncedCommandHandler::class);
     $this->forUsersBetweenHandler = mock(GetLeaveRequestsForUsersBetweenQueryHandler::class);
+    $this->canDecideLeaveRequestHandler = mock(CanDecideLeaveRequestQueryHandler::class);
 
     $this->facade = new LeaveRequestFacade(
         getCalculateWorkDaysHandler: $this->calculateWorkDaysHandler,
@@ -97,6 +100,7 @@ beforeEach(function (): void {
         findSyncedNeedingClearHandler: $this->findSyncedNeedingClearHandler,
         markExternalStatusSyncedHandler: $this->markExternalStatusSyncedHandler,
         forUsersBetweenHandler: $this->forUsersBetweenHandler,
+        canDecideLeaveRequestHandler: $this->canDecideLeaveRequestHandler,
     );
 });
 
@@ -470,3 +474,14 @@ it('delegates getLeaveRequestsForUsersBetween to handler', function () {
 
     expect($this->facade->getLeaveRequestsForUsersBetween($userIds, $statuses, $start, $end))->toBe($expected);
 });
+
+it('delegates canDecide to handler', function (bool $decision): void {
+    $user = UserDTOFixture::create();
+    $leaveRequest = LeaveRequestDTOFixture::create();
+    $this->canDecideLeaveRequestHandler->expects('handle')->once()->with($user, $leaveRequest)->andReturn($decision);
+
+    expect($this->facade->canDecide($user, $leaveRequest))->toBe($decision);
+})->with([
+    'allowed' => [true],
+    'not allowed' => [false],
+]);

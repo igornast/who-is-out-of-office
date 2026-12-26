@@ -10,6 +10,8 @@ use App\Infrastructure\Doctrine\Entity\User;
 use App\Module\Admin\Controller\AppAbstractCrudController;
 use App\Module\Admin\Service\AutoApproveColumnState;
 use App\Module\Admin\Service\AutoApproveColumnStateResolver;
+use App\Shared\DTO\LeaveRequest\LeaveRequestDTO;
+use App\Shared\Enum\LeaveRequestPermission;
 use App\Shared\Enum\LeaveRequestStatusEnum;
 use App\Shared\Enum\RoleEnum;
 use App\Shared\Facade\AppSettingsFacadeInterface;
@@ -21,6 +23,8 @@ use EasyCorp\Bundle\EasyAdminBundle\Config\Action;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Actions;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Crud;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Filters;
+use EasyCorp\Bundle\EasyAdminBundle\Config\KeyValueStore;
+use EasyCorp\Bundle\EasyAdminBundle\Context\AdminContext;
 use EasyCorp\Bundle\EasyAdminBundle\Dto\EntityDto;
 use EasyCorp\Bundle\EasyAdminBundle\Dto\SearchDto;
 use EasyCorp\Bundle\EasyAdminBundle\Field\AssociationField;
@@ -30,6 +34,7 @@ use EasyCorp\Bundle\EasyAdminBundle\Field\Field;
 use EasyCorp\Bundle\EasyAdminBundle\Field\FormField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\NumberField;
 use EasyCorp\Bundle\EasyAdminBundle\Filter\ChoiceFilter;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
 
@@ -147,6 +152,18 @@ class LeaveRequestCrudController extends AppAbstractCrudController
         }
 
         return $qb->andWhere('entity.user = :user')->setParameter('user', $this->getUser());
+    }
+
+    /**
+     * @param AdminContext<LeaveRequest> $context
+     */
+    public function detail(AdminContext $context): KeyValueStore|Response
+    {
+        $leaveRequest = $context->getEntity()->getInstance() ?? throw $this->createNotFoundException();
+
+        $this->denyAccessUnlessGranted(LeaveRequestPermission::View->value, LeaveRequestDTO::fromEntity($leaveRequest));
+
+        return parent::detail($context);
     }
 
     public function configureFields(string $pageName): iterable
