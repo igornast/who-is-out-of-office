@@ -98,52 +98,6 @@ fixtures. Run `just db-reset-test` before using `pest-file`.
 
 CI (`composer test-ci`) writes `app/tests/_output/junit.xml`. When the job fails, the workflow prints the failed tests and uploads `tests/_output/` as the `test-output` artifact. Pest itself prints no test lines, because `phpunit.dist.xml` sets `SHELL_VERBOSITY=-1`.
 
-### Commands inside the container
-
-If already inside the PHP container (`docker exec -it app_ooo_php bash`), run `just` commands directly or use `composer` commands:
-
-```bash
-# Run all tests
-composer test
-
-# Run unit tests with coverage (requires 90% minimum)
-composer test:phpunit:u
-
-# Run functional tests (requires test DB)
-# IMPORTANT: Always reset the test DB before running functional tests standalone!
-# Use `composer reset-test-db` first, or use `composer test` which does it automatically.
-composer reset-test-db && composer test:phpunit:f
-
-# Run architecture tests (module isolation, naming conventions, layer deps)
-composer test:arch
-
-# Run code style check / fix
-composer test:cs
-composer test:cs:fix
-
-# Run PHPStan (Level 8)
-composer test:stan
-
-# Run CI test suite
-composer test-ci
-```
-
-### Database Management
-
-```bash
-# Reset test database
-composer reset-test-db
-
-# Run migrations
-php bin/console doctrine:migrations:migrate
-
-# Update schema (development)
-php bin/console doctrine:schema:update --force
-
-# Load fixtures
-php bin/console doctrine:fixtures:load
-```
-
 ### Public Holidays
 
 Import public holidays for a country and the current or the next year:
@@ -151,31 +105,6 @@ Import public holidays for a country and the current or the next year:
 php bin/console app:holiday:import NG Nigeria <year>
 ```
 Here, `<year>` is the current or the next year.
-
-### Slack Integration
-
-Run weekly digest (typically scheduled for Mondays at 8am):
-```bash
-php bin/console slack:weekly_digest
-```
-
-**Weekly digest scheduling:** day, time, and timezone are configurable in
-`App Settings → Weekly Digest Schedule` (`slack.weekly_digest_day` / `_time` / `_timezone`)
-and run by `App\\Infrastructure\\Slack\\Schedule\\WeeklyDigestScheduleProvider`
-(`#[AsSchedule('weekly_digest')]`) using `DynamicWeeklyDigestTrigger`. Symfony's scheduler
-caches the next run date, so `WeeklyDigestScheduleReloadListener` re-reads the digest settings
-after every worker loop (`WorkerRunningEvent`) and, when they changed, rebuilds the schedule in
-the running worker. The trigger never returns a date before the last time the worker read the old
-settings (or now, after a read failure), so a change never sends a catch-up digest for slots before
-that. A new slot that already passed this week waits until next week. Settings are
-written atomically (temp file and rename) because the worker reads the same file. The settings
-directory must be writable by the PHP user; a single-file bind mount of `APP_SETTINGS_FILE` is
-not supported. The schedule still fires when `SLACK_ENABLED=false`, but the digest sends nothing;
-its day, time and timezone fields are hidden in App Settings. Production must run:
-
-```bash
-php bin/console messenger:consume scheduler_default scheduler_weekly_digest async
-```
 
 ### Asset Management
 
@@ -193,52 +122,9 @@ php bin/console importmap:install
 
 ## Architecture
 
-### Directory Structure
-
-```
-app/src/
-├── DataFixtures/          # Doctrine fixtures for development/testing
-├── Infrastructure/        # External integrations and persistence
-│   ├── DataNager/        # Public holiday API integration
-│   ├── Doctrine/         # Entities, Repositories, XML Mappings
-│   ├── Email/            # Email notifications (async via Messenger)
-│   ├── Ical/             # iCalendar export functionality
-│   ├── OAuth/            # CIMD fetching and public client-network policy
-│   ├── Slack/            # Slack notification and webhook handling
-│   └── Traits/           # Reusable traits (e.g., TimestampableTrait)
-├── Module/               # Business logic organized by domain
-│   ├── Admin/           # Admin panel (EasyAdmin controllers, forms, templates)
-│   ├── Holiday/         # Public holiday management
-│   ├── LeaveRequest/    # Leave request business logic
-│   ├── Mcp/             # MCP endpoint, tools, and bearer authentication
-│   ├── OAuth/           # OAuth authorization server and consent flow
-│   ├── Settings/        # Application settings management
-│   └── User/            # User management and profiles
-└── Shared/              # Cross-cutting concerns
-    ├── DTO/             # Data Transfer Objects
-    ├── Enum/            # Enums (LeaveRequestStatusEnum, RoleEnum)
-    ├── Facade/          # Facade interfaces for modules
-    ├── Handler/         # Command/Query objects (e.g., SaveLeaveRequestCommand)
-    └── Service/         # Shared services (RoleTranslator, etc.)
-```
-
 ### Key Architectural Patterns
 
-#### 1. Facade Pattern
-
-Each module exposes a `Facade` that provides a high-level API. Facades implement interfaces defined in `Shared/Facade/`:
-
-- `LeaveRequestFacade` → `LeaveRequestFacadeInterface`
-- `UserFacade` → `UserFacadeInterface`
-- `HolidayFacade` → `HolidayFacadeInterface`
-- `SettingsFacade` → `SettingsFacadeInterface`
-- `SlackFacade` → `SlackFacadeInterface`
-- `EmailFacade` → `EmailFacadeInterface`
-- `DateNagerFacade` → `DateNagerInterface`
-
-Controllers and services interact with modules exclusively through these facades.
-
-#### 2. Command/Query Separation
+#### Command/Query Separation
 
 Business logic is organized using Command and Query handlers in each module's `UseCase/` directory:
 
@@ -259,38 +145,14 @@ Controller/Command → FacadeInterface → Facade → Handler → RepositoryInte
 
 All dependencies are injected via constructor and autowired. Facades are the **only** entry point into a module from outside.
 
-#### 3. Data Transfer Objects (DTOs)
-
-All data passed between layers uses DTOs and command/query objects:
-
-- **DTOs** in `Shared/DTO/`: `LeaveRequestDTO`, `UserDTO`, `PublicHolidayDTO`
-- **Command/Query objects** in `Shared/Handler/`: `SaveLeaveRequestCommand`, `CalculateWorkdaysQuery`
-
-#### 4. Doctrine with XML Mapping
+#### Doctrine with XML Mapping
 
 Entities are in `Infrastructure/Doctrine/Entity/` and mapped using XML files in `Infrastructure/Doctrine/Mapping/`. This keeps entities as pure data objects without annotations. New entities should use `TimestampableTrait` to automatically track `createdAt`/`updatedAt` fields (with corresponding lifecycle callbacks in the XML mapping).
-
-#### 5. Event-Driven Architecture
-
-The application uses Symfony events for cross-cutting concerns:
-
-- `LeaveRequestListener` (Slack notifications when leave requests change)
-- Event subscribers in `Module/Admin/EventSubscriber/`
 
 ### Module Responsibilities
 
 #### Admin Module
-- EasyAdmin-based admin panel
-- Dashboard with team overview, birthdays, pending requests
-- CRUD controllers for Users, Leave Requests, Leave Types
-- User profile settings and calendar views
-- See [`Module/Admin/README.md`](app/src/Module/Admin/README.md) for controllers, DTOs, forms, event subscribers, and architecture details
-
-#### LeaveRequest Module
-- Core leave request business logic
-- Workday calculation (excluding weekends and public holidays)
-- Leave request status management (Pending, Approved, Rejected)
-- Integration with public holiday calendars
+- See [`Module/Admin/README.md`](app/src/Module/Admin/README.md) for controllers, DTOs, forms, event subscribers and architecture
 
 #### User Module
 - User management and authentication
@@ -337,92 +199,13 @@ The reverse proxy must pass `Authorization`, the public `Host`, and `Origin` unc
 
 The OAuth namespace is configured as `@AppOAuth` and points to `src/Module/OAuth/template/`.
 
-#### Holiday Module
-- Public holiday calendar management
-- Integration with Date Nager API for importing holidays
-- Country-specific holiday calendars with regional subdivision support
-- Holidays store `isGlobal` flag and `counties` (JSON array of subdivision codes like `DE-BY`)
-- Users can set a `subdivisionCode` to filter holidays to their region
-- Workday calculation, new-request date picker, weekly Slack digest and Slack holiday status apply `isGlobal` (national) holidays to every user on the calendar and regional holidays only when the user's `subdivisionCode` is in `counties`, so users without a region get national holidays only
-- Calendar re-import (`SyncCalendarCommandHandler` + `HolidayImportReconciler`) updates holidays in place and keeps their ids, because `slack_holiday_status` references them
-- Syncs and imports accept only `HolidayFacadeInterface::getSyncableYears()` (the current and next year). `SyncCalendarCommandHandler` throws `HolidaySyncYearNotAllowedException` for any other year, so the list page, the import page and `app:holiday:import` share the rule
-- A sync of year N stores only the Nager entries dated in year N. Feeds can list an observed day off under the neighbouring year (for example, the US 2028 feed lists New Year's Day on 2027-12-31). `SyncCalendarCommandHandler` drops such entries and logs them at info (`[HOLIDAY][SYNC]`). That day is not stored (accepted limitation). This keeps repeat syncs free of duplicates and holiday ids stable, because each year's sync only touches rows dated in that year
-
-#### Feed Module
-
-The feed publisher at `whoisooo.app/api/feed.json` is a first-party source owned by the same team — treat the payload as trusted first-party content.
-
-- Pulls a JSON Feed v1.1 (with `_content_type` extension) from `whoisooo.app/api/feed.json` every 6 hours via `app:feed:sync` cron (`AsCronTask('0 */6 * * *')`)
-- Caches items in `feed_item` table; idempotent upserts keyed by `external_id`
-- Topbar bell shows unread count per user; unread = items published after `user.feed_last_seen_at` (falls back to `user.created_at` for never-visited users)
-- `/app/whats-new` page renders blog / changelog / announcements grouped, marks-as-read on visit
-- Sidebar footer link to homepage uses UTM parameters (`utm_source=app&utm_medium=sidebar`)
-- All in-app reach into the module goes through `FeedFacadeInterface`
-- Custom (non-EasyAdmin CRUD) route `app_whats_new` is listed in `AdminContextForCustomRoutesSubscriber::CUSTOM_ROUTES` so the layout's EasyAdmin context loads correctly
-
-Environment variables required:
-```
-WHOISOOO_HOMEPAGE_URL=https://whoisooo.app
-WHOISOOO_FEED_URL=https://whoisooo.app/api/feed.json
-WHOISOOO_FEED_TIMEOUT_SECONDS=5
-```
-
-Notes:
-- `FeedClient` swallows transport / decode errors and returns `[]` so a remote outage does not page the cron command. Existing cached items continue to serve.
-- `WHOISOOO_FEED_URL` MUST use the `https://` scheme **in `prod`** — `FeedClient` rejects non-`https` URLs only when `APP_ENV=prod` (so local/dev can point at an `http://` container on a shared Docker network). Redirects are refused in all envs (`max_redirects: 0`).
-- `FeedExtension` (`feed_unread_count()` Twig function) memoizes the count per request.
-- The custom Twig namespace `@AppFeed` is configured in `config/packages/twig.yaml` and points to `src/Module/Feed/template/`.
-- The Twig global `whoisooo_homepage_url` is sourced from the `WHOISOOO_HOMEPAGE_URL` env var.
-
 ### Infrastructure Layer
-
-#### Email Integration
-- Async email delivery via Symfony Messenger (messages routed to `async` transport)
-- Leave request notifications: pending approval, approved, rejected, withdrawn
-- User invitation emails with token-based activation links
-- Respects user's `isEmailNotificationsEnabled` preference (except invitations)
-- Facade dispatches messages; message handlers delegate to command handlers that build and send `TemplatedEmail`
-- Templates use `@AppEmail` Twig namespace (`src/Infrastructure/Email/template/`)
-- See [`Infrastructure/Email/README.md`](app/src/Infrastructure/Email/README.md) for architecture diagrams and full details
-
-Environment variables required:
-```
-MAILER_DSN=
-EMAIL_FROM_ADDRESS=
-EMAIL_FROM_NAME=
-APP_BASE_URL=          # public base URL, e.g. https://leave.example.com (no trailing slash). Links built in a worker have no request context and use this. Security-sensitive links (password reset) are built from it, even inside an HTTP request, so a forged Host header cannot change them — except in prod when APP_BASE_URL is unset/localhost/unparsable, where the link falls back to the request host and SendPasswordResetEmailCommandHandler logs a `[EMAIL][PASSWORD-RESET]` error. BaseUrlConfigurationSubscriber also logs an error on every console command if prod still points at localhost.
-TRUSTED_HOSTS=         # optional regex of allowed Host headers, e.g. '^leave\.example\.com$'. Empty (default) allows any host.
-```
-
-#### Slack Integration
-- **Enabled switch**: `SLACK_ENABLED` defaults to `true`. Missing, empty or whitespace-only values keep Slack on, as do `true`, `yes`, `on` (any case) and any non-zero number. Anything else, a typo included, turns it off. When off, the profile Slack row and modal, App Settings Slack and weekly digest cards, topbar status, dashboard Slack card and integrations Slack card are hidden. Profile birthday and work-anniversary help, and invitation birthday help, use dashboard wording instead. Facade sends, `slack:sync-statuses` and `slack:weekly_digest` do nothing, and clicks on old Slack messages get an empty response. Stored settings stay as they are. The admin-token store, revoke and presence check are not guarded.
-- **Approval workflow**: Managers can approve/reject leave requests via Slack buttons
-- **Weekly digest**: Scheduled summary of absences and birthdays
-- **Status sync**: `slack:sync-statuses` (every 20 min) sets statuses for approved leave and public holidays; holiday statuses are tracked in `slack_holiday_status`; leave takes priority.
-- **Private DMs**: User-specific notifications when requests are processed
-- **Webhook endpoint**: `/api/slack/interactive-endpoint` handles button clicks
-- **Verification**: Uses `SLACK_SIGNING_SECRET` to verify incoming requests; `RequestVerifier` rejects every request while it is empty
-
-Environment variables required:
-```
-SLACK_DSN=
-SLACK_SIGNING_SECRET=
-SLACK_AR_APPROVE_CHANNEL_ID=
-SLACK_AR_HR_DIGEST_CHANNEL_ID=
-SLACK_ENABLED=true
-```
-
-Tests override environment values per case with `App\Tests\_fixtures\EnvOverride::run()`. `.env.test` sets `SLACK_DSN="null://null"`, so empty-DSN cases live in `EmptySlackDsnTest`. The integrations page checks only whether an admin token is stored (`SlackFacadeInterface::hasAdminToken()`), not its decrypted value.
 
 #### iCal Export
 - Leave requests can be exported as iCalendar feeds
 - Secured with hash-based verification
 - Accessible via `/api/calendar/{userId}/{hash}.ics`
 - `SecretConfigurationSubscriber` logs a warning on every console command in prod when `ICAL_SECRET` is shorter than 32 characters. It never throws: rotating the secret invalidates every existing calendar subscription URL, so that is left to the operator. Note that prod monolog is `fingers_crossed` with `action_level: error` and no `passthru_level`, so this warning is buffered and surfaces only if an error occurs in the same process — deliberate, to avoid nagging existing installs.
-
-#### Date Nager Integration
-- External API for fetching public holidays by country
-- Integrated through `DateNagerFacade` and `DateNagerClient`
 
 #### Inactive User Blocking
 - `UserChecker` (`Infrastructure/Security/UserChecker.php`) always rejects login for `isActive=false` users, and `InactiveUserSessionListener` logs out a session whose user became inactive
@@ -435,56 +218,12 @@ Tests override environment values per case with `App\Tests\_fixtures\EnvOverride
 - The 2FA check uses the same buckets. Five wrong codes also block the password step for that email and IP, count toward the per-IP limit, and a throttled 2FA check still displays "invalid code"
 - `reset-test-db` clears the limiter pool before each test run. `just pest-file` and IDE test runs skip that reset, so repeated runs within 15 minutes can trip the limiter; run `just db-reset-test` first
 
-#### Two-Factor Authentication (2FA)
-- Built on `scheb/2fa-bundle` with TOTP + backup codes (user opt-in)
-- TOTP secret stored **encrypted at rest** via `TotpSecretEncryptor` (libsodium AEAD — `sodium_crypto_secretbox`)
-- `EncryptedTotpAuthenticator` decorates `scheb_two_factor.security.totp_authenticator` and decrypts the secret just-in-time; `User::__serialize()` leaves `plainPassword` and the decrypted TOTP secret out of the session payload, and `TwoFactorAuthenticationListener` clears the decrypted secret on 2FA success
-- Backup codes: 8-char codes (31-char alphabet), hashed with Argon2id via `BackupCodeHasher` (`NativePasswordHasher`), verified with `password_verify`
-- Firewall rule: `^/2fa` requires `IS_AUTHENTICATED_2FA_IN_PROGRESS`. `OAuthAwareTwoFactorSuccessHandler` replaces the `always_use_default_target_path` behavior so a login can return to OAuth consent. It is not an open redirect: an OAuth target must use the same scheme, host, and port, contain no userinfo, and use the exact `/oauth/authorize` path; the endpoint validates it again. Unsafe targets go to `/app/dashboard`.
-- All privileged actions (setup, disable, regenerate codes) require password re-auth; disable additionally requires a valid TOTP code
-- Rate limiting on setup/disable/login keyed by user id or identifier (see `config/packages/rate_limiter.yaml` and `TwoFactorRateLimitSubscriber`)
-- CSRF token IDs added in `csrf.yaml`: `two_factor`, `regenerate_backup_codes`
-- Controllers in `Module/Admin/Controller/TwoFactor*Controller.php`; crypto primitives in `Infrastructure/Security/`
-
-Environment variables required:
-```
-TOTP_ENCRYPTION_KEY=    # 32-byte key, base64-encoded (`openssl rand -base64 32`); service refuses to boot if missing/invalid
-```
-
 ## Testing Standards
 
 - **PHPStan**: Level 8 enforcement
 - **Code Coverage**: Minimum 90% for unit tests
 - **Test Framework**: Pest (PHPUnit wrapper)
 - **Fixtures**: Nelmio Alice for test data generation
-
-Tests are organized in `tests/`:
-```
-tests/
-├── Architecture/         # Pest arch tests (module isolation, naming, layer deps)
-├── Functional/           # Functional tests (requires test DB + fixtures)
-├── Unit/                 # Unit tests
-│   ├── Infrastructure/
-│   └── Module/
-└── _fixtures/            # Test fixtures (DTOs, builders)
-```
-
-### Architecture Tests
-
-Pest architecture tests in `tests/Architecture/` enforce critical boundaries:
-- **Module isolation**: Modules cannot depend on each other directly (only via `Shared/Facade/` interfaces)
-- **UseCase handlers** cannot use Symfony HttpFoundation or Doctrine entities directly
-- **Shared layer** facades must be interfaces, enums must be pure
-- **Facades must be final** and implement their interface
-- **Naming conventions** (enforced, will fail CI if violated):
-  - Classes in `Module/*/Controller/` must end with `Controller`
-  - Classes in `Module/*/UseCase/Command/` must end with `CommandHandler`
-  - Classes in `Module/*/UseCase/Query/` must end with `QueryHandler`
-  - Classes in `Infrastructure/Doctrine/Repository/` must end with `Repository`
-  - Classes in `Shared/DTO/` must end with `DTO`
-- **`declare(strict_types=1)`** required in every PHP file
-
-These tests run via `composer test:arch`. Violating these rules will fail CI.
 
 ## Code Quality
 
@@ -579,13 +318,6 @@ In Twig templates use the `|trans` filter with the appropriate domain:
 ```
 `tests/Architecture/TemplateTranslationTest.php` fails the build when a Twig template contains literal text or a literal `aria-label`, `title`, `alt` or `placeholder`; brand names and example placeholders are on its allowlist. It does not see literals inside Twig expressions (`{{ ... }}`), JS or PHP, so those still need review.
 
-## Configuration
-
-- **Services**: `app/config/services.yaml` - Uses autowiring by default
-- **Doctrine**: XML mappings in `src/Infrastructure/Doctrine/Mapping/`
-- **Environment**: `.env.local` for local overrides
-- **Assets**: Configured via `importmap.php` and `config/packages/asset_mapper.yaml`
-
 ### PHP 8.5 Features
 
 The project runs on PHP 8.5 — use modern syntax:
@@ -663,208 +395,9 @@ For relative dates in fixtures:
 'contractStartedAt' => (new DateTime('+5 days'))->modify('-5 years') // Always 5 years ago, anniversary in 5 days
 ```
 
-### Recurring User Events Pattern (Birthdays, Work Anniversaries)
+### Recurring User Events
 
-When implementing recurring user events (birthdays, work anniversaries, etc.), follow this consistent pattern:
-
-**1. Repository Layer**: SQL with CASE statement to calculate next occurrence
-```sql
-CASE
-    WHEN DATE_FORMAT(contract_started_at, '%m-%d') >= DATE_FORMAT(CURRENT_DATE(), '%m-%d')
-        THEN STR_TO_DATE(CONCAT(YEAR(CURRENT_DATE()), '-', DATE_FORMAT(contract_started_at, '%m-%d')), '%Y-%m-%d')
-    ELSE STR_TO_DATE(CONCAT(YEAR(CURRENT_DATE())+1, '-', DATE_FORMAT(contract_started_at, '%m-%d')), '%Y-%m-%d')
-END BETWEEN :start AND :end
-```
-
-**2. Query Handlers**: Two handlers per feature
-- `GetUsersWithIncoming[Event]QueryHandler` - Default 20-day range for dashboard
-- `GetUsersWithIncoming[Event]ForDatesQueryHandler` - Custom date range for Slack digest
-
-**3. Facade Methods**: Expose through UserFacade
-```php
-public function getUsersWithIncoming[Event](): array;
-public function getUsersWithIncoming[Event]ForDates(\DateTimeImmutable $start, \DateTimeImmutable $end): array;
-```
-
-**4. Dashboard Integration**:
-- Pass data from controller: `'users_with_[event]' => $this->userFacade->getUsersWithIncoming[Event]()`
-- Create separate template partial: `_upcoming_[event].html.twig`
-- Follow same structure as existing sections (panel, avatar, date display)
-
-**5. Slack Integration**:
-- Fetch data in `handle()`: `$users = $this->userFacade->getUsersWithIncoming[Event]ForDates($monday, $sunday)`
-- Create `generate[Event]Section()` method returning Slack blocks
-- Include in empty state condition check
-- Add to blocks array in options
-
-### Test Fixture Pattern (DTO Factories)
-
-Unit tests use factory-style fixtures in `tests/_fixtures/` implementing `FixtureInterface`. Each fixture provides `create()` (returns a DTO with Faker defaults) and `definitions()` (returns the raw array). Override specific fields via `create(['field' => 'value'])`:
-
-```php
-// Create a UserDTO with all defaults
-$user = UserDTOFixture::create();
-
-// Override specific fields
-$manager = UserDTOFixture::create(['roles' => [RoleEnum::Manager->value], 'firstName' => 'Jane']);
-```
-
-When adding a new DTO, create a corresponding fixture in `tests/_fixtures/Shared/DTO/`.
-
-### Fixture Design for Functional Tests
-
-**Principles**:
-1. **Guarantee conditions**: Design fixtures to always meet test requirements
-2. **Use relative dates**: Ensure fixtures remain valid over time
-3. **Explicit data**: Make test data obvious and readable
-
-**Example from `fixtures.yaml`**:
-```yaml
-user_1:
-    contractStartedAt: '<(new \DateTimeImmutable((new DateTime("+5 days"))->modify("-5 years")->format("Y-m-d H:i:s")))>'
-```
-This guarantees user_1 always has a work anniversary exactly 5 days from "now", making tests predictable.
-
-**Example from test fixtures**:
-```php
-// UserDTOFixture.php
-'contractStartedAt' => \DateTimeImmutable::createFromMutable($faker->dateTimeThisDecade()),
-'hasCelebrateWorkAnniversary' => $faker->boolean(),
-```
-
-### Slack Block Kit Structure
-
-Slack notifications follow a consistent block structure:
-
-```php
-[
-    // Header section
-    ['type' => 'header', 'text' => ['type' => 'plain_text', 'text' => '✨ Weekly digest']],
-
-    // Context section (metadata)
-    ['type' => 'context', 'elements' => [...]],
-
-    // Content sections (repeating pattern)
-    ['type' => 'divider'],
-    ['type' => 'section', 'text' => ['type' => 'mrkdwn', 'text' => '📆 | *Section Title*']],
-    ['type' => 'section', 'text' => ['type' => 'mrkdwn', 'text' => $contentText]],
-]
-```
-
-**Key patterns**:
-- Each major section starts with a divider
-- Section headers use emoji + bold title with mrkdwn format
-- User names are always bold: `*FirstName LastName*`
-- Use bullet character `‣` for list items with indentation
-- Calculate years/age dynamically: `$currentYear - $startYear`
-- Handle singular/plural: `1 === $years ? 'year' : 'years'`
-
-### Template Architecture
-
-Templates use **custom rendering** (not Symfony's default `form(form)`) — each field is rendered individually with `form_row()`, `form_widget()`, `form_label()`, and `form_help()`.
-
-**Twig namespaces** (configured in `config/packages/twig.yaml`):
-- `@AppAdmin` → `src/Module/Admin/template/`
-- `@AppUser` → `src/Module/User/template/`
-
-**Template structure:**
-```
-Module/Admin/template/
-├── layout.html.twig                    # Base layout, extends @EasyAdmin/layout.html.twig
-├── dashboard.html.twig                 # Main dashboard, includes partials
-├── dashboard/
-│   ├── _employ_info.html.twig          # User info + balance sidebar
-│   ├── _slack_integration_info.html.twig
-│   ├── _my_team.html.twig             # Team avatars
-│   ├── _upcoming_absences.html.twig
-│   ├── _upcoming_birthdays.html.twig
-│   ├── _upcoming_work_anniversaries.html.twig
-│   └── component/_user_avatar.html.twig  # Reusable avatar macro
-├── user/
-│   └── profile_edit.html.twig          # User profile form (custom rendering)
-├── settings/
-│   └── edit.html.twig                  # App settings form
-├── leave_request/
-│   └── new.html.twig                   # New leave request page
-├── component/
-│   └── LeaveRequestForm.html.twig      # Symfony UX TwigComponent
-└── calendar_view.html.twig
-```
-
-**Form rendering pattern** (used in `profile_edit.html.twig` and `settings/edit.html.twig`):
-```twig
-{# Text/date fields #}
-<div class="field-text form-group">
-    <div class="form-widget">
-        {{ form_row(form.fieldName, {'attr': {'class': 'form-control'}}) }}
-    </div>
-</div>
-
-{# Disabled/readonly date field with label + help #}
-<div class="field-choice form-group">
-    <div class="form-widget">
-        {{ form_label(form.fieldName) }}
-        {{ form_widget(form.fieldName, {'attr': {'class': 'form-control'}}) }}
-    </div>
-    <div class="form-text">{{ form_help(form.fieldName) }}</div>
-</div>
-
-{# Checkbox field #}
-<div class="field-checkbox form-group">
-    <div class="checkbox-large">
-        {{ form_widget(form.fieldName) }}
-        {{ form_label(form.fieldName) }}
-    </div>
-    <div class="form-text">{{ form_help(form.fieldName) }}</div>
-</div>
-```
-
-**Reusable avatar macro** (`_user_avatar.html.twig`):
-```twig
-{% import "@AppAdmin/dashboard/component/_user_avatar.html.twig" as avatar %}
-{{ avatar.userDtoAvatar(userDto) }}
-```
-
-### Dashboard Template Patterns
-
-Dashboard sections follow consistent patterns:
-
-```twig
-<div class="panel panel-primary">
-    <div class="panel-heading border-bottom mb-4 d-flex align-items-center pb-3">
-        <div class="me-3">
-            {# Bootstrap icon SVG #}
-        </div>
-        <h6 class="panel-title text-body-emphasis mb-0">
-            {{ 'dashboard.[section].title'|trans(domain: 'admin') }}
-        </h6>
-    </div>
-    <div class="panel-body card">
-        <div class="card-body d-flex h-25">
-            {% for userDto in users %}
-                <div>
-                    {{ avatar.userDtoAvatar(userDto) }}
-                    <div class="w-100 pe-3 text-center text-secondary">
-                        {{ userDto.[dateField]|date("m.d") }}
-                        {# Additional info like years #}
-                    </div>
-                </div>
-            {% endfor %}
-
-            {% if users is empty %}
-                <div class="alert alert-secondary w-100 text-center">
-                    {{ 'dashboard.[section].no_upcoming'|trans(domain: 'admin') }}
-                </div>
-            {% endif %}
-        </div>
-    </div>
-</div>
-```
-
-**Icons used**:
-- Birthdays: `bi-cake2-fill`
-- Work Anniversaries: `bi-trophy-fill`
-- Leave Requests: `bi-calendar-event-fill`
+Copy the birthday and work-anniversary implementation (search for `UsersWithIncoming`): a next-occurrence `CASE` query, a default-range handler and a `ForDates` handler, facade methods, a dashboard partial and a Slack digest section.
 
 ### Scheduled Task Pattern
 
@@ -924,12 +457,6 @@ The app runs live with existing data, so migrations must be backfill-safe. Key r
 - `composer test:schema` (`just schema-check`, part of `test` and `test-ci`) builds the test DB from migrations and runs `doctrine:schema:validate`. A mapping change without a matching migration, or a migration that differs from the mapping, fails CI.
 - Hand-written migrations must not add `COMMENT '(DC2Type:…)'` (DBAL 4 writes none). Index names in a migration must match the mapping: name the index in the XML, or use the name Doctrine generates.
 
-## Important Notes
+## Scoped rules
 
-- The project uses **Laravel Collections** (`illuminate/collections`) for data manipulation
-- The application requires PHP 8.5+
-- Always run commands from the `app/` directory
-- Doctrine entities are in `Infrastructure/` layer, not `Module/`
-- Use facades when accessing module functionality from controllers
-- DTOs are the contract between layers - modify carefully
-- Slack integration requires proper webhook setup in Slack App settings
+Feature guidance lives in `.claude/rules/` and loads when matching files are opened: `slack.md`, `templates.md`, `feed.md`, `holiday.md`, `email.md`, `two-factor.md`, `test-fixtures.md`, `mcp.md`. Read the matching file before you create new files in one of those areas.
