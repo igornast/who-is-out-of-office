@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace App\Infrastructure\Slack;
 
 use App\Infrastructure\Slack\DTO\Slack\InteractiveNotificationDTO;
+use App\Infrastructure\Slack\Exception\LeaveRequestDecisionRefusedException;
 use App\Infrastructure\Slack\UseCase\Command\NotifyNewLeaveRequestCommandHandler;
 use App\Infrastructure\Slack\UseCase\Command\NotifyUserLeaveRequestStatusChangeCommandHandler;
 use App\Infrastructure\Slack\UseCase\Command\RevokeSlackAdminTokenCommandHandler;
 use App\Infrastructure\Slack\UseCase\Command\SendChangeConfirmationToAbsenceChannelCommandHandler;
+use App\Infrastructure\Slack\UseCase\Command\SendDecisionRefusalCommandHandler;
 use App\Infrastructure\Slack\UseCase\Command\StoreSlackAdminTokenCommandHandler;
 use App\Infrastructure\Slack\UseCase\Command\SyncSlackStatusesCommandHandler;
 use App\Infrastructure\Slack\UseCase\Command\UpdateAutoApprovedSlackNotificationCommandHandler;
@@ -27,6 +29,7 @@ final class SlackFacade implements SlackFacadeInterface
         private readonly NotifyNewLeaveRequestCommandHandler $notifyNewLeaveRequestHandler,
         private readonly UpdateLeaveRequestWithInteractiveNotificationCommandHandler $updateLeaveRequestWithNotificationHandler,
         private readonly SendChangeConfirmationToAbsenceChannelCommandHandler $sendConfirmationToChannelHandler,
+        private readonly SendDecisionRefusalCommandHandler $sendDecisionRefusalHandler,
         private readonly NotifyUserLeaveRequestStatusChangeCommandHandler $notifyUserLeaveRequestStatusChanged,
         private readonly WeeklyDigestNotificationCommandHandler $weeklyNotificationHandler,
         private readonly UpdateAutoApprovedSlackNotificationCommandHandler $updateAutoApprovedSlackNotificationHandler,
@@ -52,7 +55,13 @@ final class SlackFacade implements SlackFacadeInterface
             return null;
         }
 
-        $leaveRequestDTO = $this->updateLeaveRequestWithNotificationHandler->handle($interactiveNotificationDTO);
+        try {
+            $leaveRequestDTO = $this->updateLeaveRequestWithNotificationHandler->handle($interactiveNotificationDTO);
+        } catch (LeaveRequestDecisionRefusedException $exception) {
+            $this->sendDecisionRefusalHandler->handle($exception->violation, $interactiveNotificationDTO);
+
+            return null;
+        }
 
         if (null === $leaveRequestDTO) {
             return null;

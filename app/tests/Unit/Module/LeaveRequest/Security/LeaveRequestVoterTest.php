@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use App\Infrastructure\Doctrine\Entity\User;
 use App\Module\LeaveRequest\Security\LeaveRequestVoter;
+use App\Module\LeaveRequest\Service\LeaveRequestDecisionPolicy;
+use App\Shared\DTO\LeaveRequest\LeaveRequestDTO;
 use App\Shared\Enum\LeaveRequestPermission;
 use App\Shared\Enum\LeaveRequestStatusEnum;
 use App\Shared\Enum\RoleEnum;
@@ -34,8 +36,19 @@ function createUser(string $id, array $roles = [RoleEnum::User->value]): User
     );
 }
 
+function voterLeaveRequest(LeaveRequestStatusEnum $status, string $viewerId, bool $isOwner = false, bool $isManager = false): LeaveRequestDTO
+{
+    return LeaveRequestDTOFixture::create([
+        'status' => $status,
+        'user' => UserDTOFixture::create([
+            'id' => $isOwner ? $viewerId : Uuid::uuid4()->toString(),
+            'managerId' => $isManager ? $viewerId : Uuid::uuid4()->toString(),
+        ]),
+    ]);
+}
+
 beforeEach(function (): void {
-    $this->voter = new LeaveRequestVoter();
+    $this->voter = new LeaveRequestVoter(new LeaveRequestDecisionPolicy());
 });
 
 describe('supports', function (): void {
@@ -215,5 +228,88 @@ describe('MANAGE', function (): void {
         $result = $this->voter->vote(createToken($user), $leaveRequest, [LeaveRequestPermission::Manage->value]);
 
         expect($result)->toBe(VoterInterface::ACCESS_GRANTED);
+    });
+});
+
+describe('VIEW', function (): void {
+    it('grants access to an open request for an unrelated user', function (LeaveRequestStatusEnum $status): void {
+        $userId = Uuid::uuid4()->toString();
+        $leaveRequest = voterLeaveRequest($status, $userId);
+
+        $result = $this->voter->vote(createToken(createUser($userId)), $leaveRequest, [LeaveRequestPermission::View->value]);
+
+        expect($result)->toBe(VoterInterface::ACCESS_GRANTED);
+    })->with([LeaveRequestStatusEnum::Pending, LeaveRequestStatusEnum::Approved]);
+
+    it('denies access to a closed request for people it does not concern', function (LeaveRequestStatusEnum $status, array $roles): void {
+        $userId = Uuid::uuid4()->toString();
+        $leaveRequest = voterLeaveRequest($status, $userId);
+
+        $result = $this->voter->vote(createToken(createUser($userId, $roles)), $leaveRequest, [LeaveRequestPermission::View->value]);
+
+        expect($result)->toBe(VoterInterface::ACCESS_DENIED);
+    })
+        ->with([LeaveRequestStatusEnum::Rejected, LeaveRequestStatusEnum::Withdrawn, LeaveRequestStatusEnum::Cancelled])
+        ->with([
+            'unrelated user' => [[RoleEnum::User->value]],
+            'another manager' => [[RoleEnum::Manager->value]],
+        ]);
+
+    it('grants access to a closed request for people it concerns', function (LeaveRequestStatusEnum $status, array $roles, bool $isOwner, bool $isManager): void {
+        $userId = Uuid::uuid4()->toString();
+        $leaveRequest = voterLeaveRequest($status, $userId, $isOwner, $isManager);
+
+        $result = $this->voter->vote(createToken(createUser($userId, $roles)), $leaveRequest, [LeaveRequestPermission::View->value]);
+
+        expect($result)->toBe(VoterInterface::ACCESS_GRANTED);
+    })
+        ->with([LeaveRequestStatusEnum::Rejected, LeaveRequestStatusEnum::Withdrawn, LeaveRequestStatusEnum::Cancelled])
+        ->with([
+            'owner' => [[RoleEnum::User->value], true, false],
+            'manager' => [[RoleEnum::Manager->value], false, true],
+            'manager without the Manager role' => [[RoleEnum::User->value], false, true],
+            'admin' => [[RoleEnum::Admin->value], false, false],
+        ]);
+});
+
+describe('VIEW_TEAM', function (): void {
+    it('grants access for requests on the team list', function (array $roles, bool $isOwner, bool $isManager): void {
+        $userId = Uuid::uuid4()->toString();
+        $leaveRequest = voterLeaveRequest(LeaveRequestStatusEnum::Rejected, $userId, $isOwner, $isManager);
+
+        $result = $this->voter->vote(createToken(createUser($userId, $roles)), $leaveRequest, [LeaveRequestPermission::ViewTeam->value]);
+
+        expect($result)->toBe(VoterInterface::ACCESS_GRANTED);
+    })->with([
+        'admin' => [[RoleEnum::Admin->value], false, false],
+        'admin on their own request' => [[RoleEnum::Admin->value], true, false],
+        'direct manager' => [[RoleEnum::Manager->value], false, true],
+    ]);
+
+    it('denies access for requests outside the team list', function (array $roles, bool $isOwner): void {
+        $userId = Uuid::uuid4()->toString();
+        $leaveRequest = voterLeaveRequest(LeaveRequestStatusEnum::Pending, $userId, $isOwner);
+
+        $result = $this->voter->vote(createToken(createUser($userId, $roles)), $leaveRequest, [LeaveRequestPermission::ViewTeam->value]);
+
+        expect($result)->toBe(VoterInterface::ACCESS_DENIED);
+    })->with([
+        'another manager' => [[RoleEnum::Manager->value], false],
+        'manager on their own request' => [[RoleEnum::Manager->value], true],
+        'the employee' => [[RoleEnum::User->value], true],
+    ]);
+});
+
+describe('VIEW and VIEW_TEAM', function (): void {
+    it('denies access when token user is not a User entity', function (): void {
+        $token = mock(TokenInterface::class);
+        $token->allows('getUser')->andReturn(null);
+
+        $leaveRequest = LeaveRequestDTOFixture::create([
+            'status' => LeaveRequestStatusEnum::Pending,
+        ]);
+
+        expect($this->voter->vote($token, $leaveRequest, [LeaveRequestPermission::View->value]))->toBe(VoterInterface::ACCESS_DENIED)
+            ->and($this->voter->vote($token, $leaveRequest, [LeaveRequestPermission::ViewTeam->value]))->toBe(VoterInterface::ACCESS_DENIED);
     });
 });

@@ -3,9 +3,13 @@
 declare(strict_types=1);
 
 use App\Infrastructure\Slack\DTO\Slack\InteractiveNotificationDTO;
+use App\Infrastructure\Slack\Enum\LeaveRequestDecisionViolationEnum;
+use App\Infrastructure\Slack\Exception\LeaveRequestDecisionRefusedException;
 use App\Infrastructure\Slack\UseCase\Command\UpdateLeaveRequestWithInteractiveNotificationCommandHandler;
+use App\Shared\DTO\UserDTO;
 use App\Shared\Enum\BalanceLedgerSourceEnum;
 use App\Shared\Enum\LeaveRequestStatusEnum;
+use App\Shared\Enum\RoleEnum;
 use App\Shared\Facade\LeaveRequestFacadeInterface;
 use App\Shared\Facade\UserFacadeInterface;
 use App\Tests\_fixtures\Shared\DTO\LeaveRequest\LeaveRequestDTOFixture;
@@ -47,6 +51,7 @@ it('updates leave request with approved status and approver', function () {
     $approver = UserDTOFixture::create([
         'id' => 'approver-123',
         'slackMemberId' => 'U123456',
+        'roles' => [RoleEnum::Admin->value],
     ]);
 
     $leaveRequestDTO = LeaveRequestDTOFixture::create([
@@ -76,6 +81,12 @@ it('updates leave request with approved status and approver', function () {
         ->once()
         ->with('U123456')
         ->andReturn($approver);
+
+    $this->leaveRequestFacade
+        ->expects('canDecide')
+        ->once()
+        ->with($approver, $leaveRequestDTO)
+        ->andReturn(true);
 
     $this->leaveRequestFacade
         ->expects('updateAndRestoreBalanceIfNeeded')
@@ -110,6 +121,7 @@ it('retains a rejected leave request and restores its blocked days', function ()
 
     $approver = UserDTOFixture::create([
         'slackMemberId' => 'U123456',
+        'roles' => [RoleEnum::Admin->value],
     ]);
 
     $this->leaveRequestFacade
@@ -123,6 +135,12 @@ it('retains a rejected leave request and restores its blocked days', function ()
         ->once()
         ->with('U123456')
         ->andReturn($approver);
+
+    $this->leaveRequestFacade
+        ->expects('canDecide')
+        ->once()
+        ->with($approver, $leaveRequestDTO)
+        ->andReturn(true);
 
     $this->leaveRequestFacade
         ->expects('updateAndRestoreBalanceIfNeeded')
@@ -154,8 +172,13 @@ it('retains a cancelled leave request and restores its blocked days', function (
         identifier: $leaveRequestDTO->id->toString(),
         channel: 'C1234567890',
         responseUrl: 'https://hooks.slack.com/test',
-        memberId: null
+        memberId: 'U123456'
     );
+
+    $approver = UserDTOFixture::create([
+        'slackMemberId' => 'U123456',
+        'roles' => [RoleEnum::Admin->value],
+    ]);
 
     $this->leaveRequestFacade
         ->expects('getById')
@@ -165,12 +188,20 @@ it('retains a cancelled leave request and restores its blocked days', function (
 
     $this->userFacade
         ->expects('getUserBySlackMemberId')
-        ->never();
+        ->once()
+        ->with('U123456')
+        ->andReturn($approver);
+
+    $this->leaveRequestFacade
+        ->expects('canDecide')
+        ->once()
+        ->with($approver, $leaveRequestDTO)
+        ->andReturn(true);
 
     $this->leaveRequestFacade
         ->expects('updateAndRestoreBalanceIfNeeded')
         ->once()
-        ->with($leaveRequestDTO, BalanceLedgerSourceEnum::Slack, null)
+        ->with($leaveRequestDTO, BalanceLedgerSourceEnum::Slack, $approver->id)
         ->andReturn(true);
 
     $this->leaveRequestFacade->shouldNotReceive('remove');
@@ -180,7 +211,7 @@ it('retains a cancelled leave request and restores its blocked days', function (
 
     expect($result->status)
         ->toBe(LeaveRequestStatusEnum::Cancelled)
-        ->and($result->approvedBy)->toBeNull();
+        ->and($result->approvedBy)->toBe($approver);
 });
 
 it('returns no transition when already withdrawn', function () {
@@ -205,8 +236,22 @@ it('returns no transition when already withdrawn', function () {
         ->with($leaveRequestDTO->id->toString())
         ->andReturn($leaveRequestDTO);
 
+    $approver = UserDTOFixture::create(['roles' => [RoleEnum::Admin->value]]);
+
     $this->userFacade
         ->expects('getUserBySlackMemberId')
+        ->once()
+        ->with('U123456')
+        ->andReturn($approver);
+
+    $this->leaveRequestFacade
+        ->expects('canDecide')
+        ->once()
+        ->with($approver, $leaveRequestDTO)
+        ->andReturn(true);
+
+    $this->leaveRequestFacade
+        ->expects('updateAndRestoreBalanceIfNeeded')
         ->never();
 
     $this->leaveRequestFacade
@@ -244,8 +289,22 @@ it('returns no transition when already rejected', function () {
         ->with($leaveRequestDTO->id->toString())
         ->andReturn($leaveRequestDTO);
 
+    $approver = UserDTOFixture::create(['roles' => [RoleEnum::Admin->value]]);
+
     $this->userFacade
         ->expects('getUserBySlackMemberId')
+        ->once()
+        ->with('U123456')
+        ->andReturn($approver);
+
+    $this->leaveRequestFacade
+        ->expects('canDecide')
+        ->once()
+        ->with($approver, $leaveRequestDTO)
+        ->andReturn(true);
+
+    $this->leaveRequestFacade
+        ->expects('updateAndRestoreBalanceIfNeeded')
         ->never();
 
     $this->leaveRequestFacade
@@ -259,45 +318,6 @@ it('returns no transition when already rejected', function () {
     $result = $this->handler->handle($notificationDTO);
 
     expect($result)->toBeNull();
-});
-
-it('updates leave request without approver when member id is null', function () {
-    $leaveRequestDTO = LeaveRequestDTOFixture::create([
-        'id' => Uuid::fromString('444e5555-e66b-77d8-a999-000000000000'),
-        'status' => LeaveRequestStatusEnum::Pending,
-        'approvedBy' => null,
-    ]);
-
-    $notificationDTO = new InteractiveNotificationDTO(
-        status: LeaveRequestStatusEnum::Approved,
-        type: 'leave-request',
-        identifier: $leaveRequestDTO->id->toString(),
-        channel: 'C1234567890',
-        responseUrl: 'https://hooks.slack.com/test',
-        memberId: null
-    );
-
-    $this->leaveRequestFacade
-        ->expects('getById')
-        ->once()
-        ->with($leaveRequestDTO->id->toString())
-        ->andReturn($leaveRequestDTO);
-
-    $this->userFacade
-        ->expects('getUserBySlackMemberId')
-        ->never();
-
-    $this->leaveRequestFacade
-        ->expects('updateAndRestoreBalanceIfNeeded')
-        ->once()
-        ->with($leaveRequestDTO, BalanceLedgerSourceEnum::Slack, null)
-        ->andReturn(true);
-
-    $result = $this->handler->handle($notificationDTO);
-
-    expect($result->status)
-        ->toBe(LeaveRequestStatusEnum::Approved)
-        ->and($result->approvedBy)->toBeNull();
 });
 
 it('returns an auto approved request for the existing confirmation flow', function () {
@@ -323,8 +343,22 @@ it('returns an auto approved request for the existing confirmation flow', functi
         ->with($leaveRequestDTO->id->toString())
         ->andReturn($leaveRequestDTO);
 
+    $approver = UserDTOFixture::create(['roles' => [RoleEnum::Admin->value]]);
+
     $this->userFacade
         ->expects('getUserBySlackMemberId')
+        ->once()
+        ->with('U123456')
+        ->andReturn($approver);
+
+    $this->leaveRequestFacade
+        ->expects('canDecide')
+        ->once()
+        ->with($approver, $leaveRequestDTO)
+        ->andReturn(true);
+
+    $this->leaveRequestFacade
+        ->expects('updateAndRestoreBalanceIfNeeded')
         ->never();
 
     $this->leaveRequestFacade
@@ -351,11 +385,21 @@ it('returns no transition when the locked status was already changed', function 
         identifier: $leaveRequestDTO->id->toString(),
         channel: 'C1234567890',
         responseUrl: null,
-        memberId: null,
+        memberId: 'U123456',
     );
 
+    $approver = UserDTOFixture::create(['roles' => [RoleEnum::Admin->value]]);
+
     $this->leaveRequestFacade->expects('getById')->once()->andReturn($leaveRequestDTO);
-    $this->userFacade->expects('getUserBySlackMemberId')->never();
+    $this->userFacade
+        ->expects('getUserBySlackMemberId')
+        ->once()
+        ->andReturn($approver);
+    $this->leaveRequestFacade
+        ->expects('canDecide')
+        ->once()
+        ->with($approver, $leaveRequestDTO)
+        ->andReturn(true);
     $this->leaveRequestFacade
         ->expects('updateAndRestoreBalanceIfNeeded')
         ->once()
@@ -363,3 +407,130 @@ it('returns no transition when the locked status was already changed', function 
 
     expect($this->handler->handle($notificationDTO))->toBeNull();
 });
+
+it('refuses a decision by someone who may not decide', function (
+    ?string $memberId,
+    ?UserDTO $decider,
+    LeaveRequestDecisionViolationEnum $violation,
+) {
+    $leaveRequestDTO = LeaveRequestDTOFixture::create([
+        'status' => LeaveRequestStatusEnum::Pending,
+        'approvedBy' => null,
+    ]);
+    $notificationDTO = new InteractiveNotificationDTO(
+        status: LeaveRequestStatusEnum::Approved,
+        type: 'leave-request',
+        identifier: $leaveRequestDTO->id->toString(),
+        channel: 'C1234567890',
+        responseUrl: null,
+        memberId: $memberId,
+    );
+
+    $this->leaveRequestFacade->expects('getById')->once()->andReturn($leaveRequestDTO);
+    $this->userFacade
+        ->expects('getUserBySlackMemberId')
+        ->times(null === $memberId ? 0 : 1)
+        ->andReturn($decider);
+    $this->leaveRequestFacade
+        ->expects('canDecide')
+        ->times(LeaveRequestDecisionViolationEnum::NotAllowed === $violation ? 1 : 0)
+        ->with($decider, $leaveRequestDTO)
+        ->andReturn(false);
+    $this->leaveRequestFacade->expects('updateAndRestoreBalanceIfNeeded')->never();
+
+    expect(fn () => $this->handler->handle($notificationDTO))
+        ->toThrow(function (LeaveRequestDecisionRefusedException $exception) use ($violation): void {
+            expect($exception->violation)->toBe($violation);
+        })
+        ->and($leaveRequestDTO->status)->toBe(LeaveRequestStatusEnum::Pending)
+        ->and($leaveRequestDTO->approvedBy)->toBeNull();
+})->with([
+    'no member id' => [
+        null,
+        null,
+        LeaveRequestDecisionViolationEnum::NotLinked,
+    ],
+    'no matching user' => [
+        'U123456',
+        null,
+        LeaveRequestDecisionViolationEnum::NotLinked,
+    ],
+    'inactive admin' => [
+        'U123456',
+        UserDTOFixture::create(['roles' => [RoleEnum::Admin->value], 'isActive' => false]),
+        LeaveRequestDecisionViolationEnum::Inactive,
+    ],
+    'user who may not decide' => [
+        'U123456',
+        UserDTOFixture::create(),
+        LeaveRequestDecisionViolationEnum::NotAllowed,
+    ],
+]);
+
+it('lets a manager decide on a direct report\'s request', function () {
+    $manager = UserDTOFixture::create(['id' => 'manager-123', 'roles' => [RoleEnum::Manager->value]]);
+    $leaveRequestDTO = LeaveRequestDTOFixture::create([
+        'status' => LeaveRequestStatusEnum::Pending,
+        'approvedBy' => null,
+        'user' => UserDTOFixture::create(['managerId' => 'manager-123']),
+    ]);
+    $notificationDTO = new InteractiveNotificationDTO(
+        status: LeaveRequestStatusEnum::Approved,
+        type: 'leave-request',
+        identifier: $leaveRequestDTO->id->toString(),
+        channel: 'C1234567890',
+        responseUrl: null,
+        memberId: 'U123456',
+    );
+
+    $this->leaveRequestFacade->expects('getById')->once()->andReturn($leaveRequestDTO);
+    $this->userFacade->expects('getUserBySlackMemberId')->once()->with('U123456')->andReturn($manager);
+    $this->leaveRequestFacade->expects('canDecide')->once()->with($manager, $leaveRequestDTO)->andReturn(true);
+    $this->leaveRequestFacade
+        ->expects('updateAndRestoreBalanceIfNeeded')
+        ->once()
+        ->with($leaveRequestDTO, BalanceLedgerSourceEnum::Slack, $manager->id)
+        ->andReturn(true);
+
+    $result = $this->handler->handle($notificationDTO);
+
+    expect($result->status)
+        ->toBe(LeaveRequestStatusEnum::Approved)
+        ->and($result->approvedBy)->toBe($manager);
+});
+
+it('refuses before looking at an auto approved or closed request', function (
+    LeaveRequestStatusEnum $status,
+    bool $isAutoApproved,
+) {
+    $leaveRequestDTO = LeaveRequestDTOFixture::create([
+        'status' => $status,
+        'approvedBy' => null,
+        'isAutoApproved' => $isAutoApproved,
+    ]);
+    $notificationDTO = new InteractiveNotificationDTO(
+        status: LeaveRequestStatusEnum::Approved,
+        type: 'leave-request',
+        identifier: $leaveRequestDTO->id->toString(),
+        channel: 'C1234567890',
+        responseUrl: null,
+        memberId: 'U123456',
+    );
+
+    $decider = UserDTOFixture::create();
+
+    $this->leaveRequestFacade->expects('getById')->once()->andReturn($leaveRequestDTO);
+    $this->userFacade->expects('getUserBySlackMemberId')->once()->andReturn($decider);
+    $this->leaveRequestFacade->expects('canDecide')->once()->with($decider, $leaveRequestDTO)->andReturn(false);
+    $this->leaveRequestFacade->expects('updateAndRestoreBalanceIfNeeded')->never();
+
+    expect(fn () => $this->handler->handle($notificationDTO))
+        ->toThrow(function (LeaveRequestDecisionRefusedException $exception): void {
+            expect($exception->violation)->toBe(LeaveRequestDecisionViolationEnum::NotAllowed);
+        });
+})->with([
+    'auto approved' => [LeaveRequestStatusEnum::Approved, true],
+    'rejected' => [LeaveRequestStatusEnum::Rejected, false],
+    'cancelled' => [LeaveRequestStatusEnum::Cancelled, false],
+    'withdrawn' => [LeaveRequestStatusEnum::Withdrawn, false],
+]);

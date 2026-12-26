@@ -405,6 +405,15 @@ on purpose.
 If the list includes `admin@whoisooo.app`, don't reactivate it; delete it as described in
 [Create the first admin account](#4-create-the-first-admin-account).
 
+Approving and rejecting from Slack now needs a Slack member ID. Until now the buttons worked for
+anyone in the approval channel. The app now finds the person by their member ID and applies the
+same rule as the web app: admins can decide on any request except their own, and managers on
+requests from their direct reports.
+
+Before you upgrade, ask every admin and manager who decides from Slack to add their member ID in
+Profile Settings, under Connected Services. Without it, a click changes nothing after the
+upgrade, and only that person sees a reply that says why. They can still decide in the web app.
+
 ### Schema check
 
 After `doctrine:migrations:migrate`, this should report `[OK]` twice:
