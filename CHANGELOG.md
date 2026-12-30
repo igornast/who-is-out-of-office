@@ -6,6 +6,49 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [0.5.0] — 2026-12-30
+
+### Added
+
+- Move remaining hardcoded UI strings into translations (#128) ([28ceb9f](https://github.com/igornast/who-is-out-of-office/commit/28ceb9f02a813df5665f9d2cb25851cd9c3155ed))
+- Throttle password login attempts (#126) ([919fd0e](https://github.com/igornast/who-is-out-of-office/commit/919fd0e7fc56ecd3fd34df3c9dd625e46e699dca))
+- Show EasyAdmin lists as cards on phones (#121) ([76598a9](https://github.com/igornast/who-is-out-of-office/commit/76598a9a29c82f7d4078c0b89486717b4f9329fd))
+- Redirect used invitation links to the login page with a notice (#120) ([7477b8e](https://github.com/igornast/who-is-out-of-office/commit/7477b8eada19c067a4a4bc8e40fc96066625c569))
+- Add MCP endpoint with OAuth 2.1 authorization (#115) ([c4ef92d](https://github.com/igornast/who-is-out-of-office/commit/c4ef92dac610c4c1acfa72d2092655a3ed808086))
+- Add SLACK_ENABLED to run without Slack (#118) ([c824087](https://github.com/igornast/who-is-out-of-office/commit/c824087e180e52dd9548d218059cd0646f5b8640))
+- Downscale profile photos and strip EXIF on upload (#116) ([c2e53d7](https://github.com/igornast/who-is-out-of-office/commit/c2e53d7b0ea663766642b83d0fe914c63c859224))
+- Sync public holidays for the current and the next year (#110) ([11cffe1](https://github.com/igornast/who-is-out-of-office/commit/11cffe1200a6dc5ab43ea8a2cbcb041821898d60))
+- Role checkboxes instead of typed ROLE_ codes on the user form (#89) ([fc103fb](https://github.com/igornast/who-is-out-of-office/commit/fc103fb57601bc5a8027f962610ecffcb332d708))
+- Set slack status on public holidays (#78) ([cf2571a](https://github.com/igornast/who-is-out-of-office/commit/cf2571abedc86c0f215eb5b6d330c227a12dbedb))
+
+### Fixed
+
+- Check permissions for Slack decisions and leave request pages (#159) ([db3c97e](https://github.com/igornast/who-is-out-of-office/commit/db3c97e2a1170ca5c3c1f867d3e751e4be4d4358))
+- Keep inactive holiday calendars working for users who already have them (#155) ([13550de](https://github.com/igornast/who-is-out-of-office/commit/13550de331f3d0e88e6a0eb25e8a75f146ed8f6f))
+- Give users without a region only national holidays (#154) ([4ed9b6e](https://github.com/igornast/who-is-out-of-office/commit/4ed9b6ec82a32338f1e161702a18288b07554cc1))
+- Show a message for dead password reset links instead of a 404 (#153) ([c751965](https://github.com/igornast/who-is-out-of-office/commit/c751965cacdd9602289120a1c3124a8324bdb7f3))
+- Show the title once on the balance history and what's new pages (#152) ([9203cde](https://github.com/igornast/who-is-out-of-office/commit/9203cde4ce27fa6fc988b38c893f5655b222c9bc))
+- Stop dead invitation links from creating database sessions (#151) ([56b18f1](https://github.com/igornast/who-is-out-of-office/commit/56b18f1e7d49b4ab9b43ab197997eb9a1c2c345d))
+- Show success messages on the login page (#148) ([f30e48a](https://github.com/igornast/who-is-out-of-office/commit/f30e48a5e67bb1c8ec44310c8a15a63123c089af))
+- Remove the sidebar-coloured box behind flash toasts (#146) ([c7a3f86](https://github.com/igornast/who-is-out-of-office/commit/c7a3f86342510c42fda74aaa2aff1127a97d1c89))
+- Email employees when their requests are approved or rejected in bulk (#147) ([9f9e2a0](https://github.com/igornast/who-is-out-of-office/commit/9f9e2a096daf0dc0e1bc7a8b6910fb918d080108))
+- Keep modal buttons in view and stretch the footer to the edges (#145) ([27d2eb6](https://github.com/igornast/who-is-out-of-office/commit/27d2eb6306ad92529867c3782c6fd3adb64b311c))
+- Keep indirect reports when a calendar feed goes from Auto to Custom (#141) ([9f1bb4f](https://github.com/igornast/who-is-out-of-office/commit/9f1bb4f9643492366f95c2f1eb20a12c9c37ee32))
+- Say that Auto holidays include your team's countries (#140) ([3801612](https://github.com/igornast/who-is-out-of-office/commit/3801612c12bec9b14605e52e4cf539260cb25053))
+- Make the holiday count badge readable in dark mode (#130) ([3bf75f5](https://github.com/igornast/who-is-out-of-office/commit/3bf75f56e7e539e85acc0b7caf98c9f27b3be865))
+- Clear the admin photo URL when the photo is removed (#112) ([1a5f5d5](https://github.com/igornast/who-is-out-of-office/commit/1a5f5d5faaf834094cc0e00f554b29a22b2615c9))
+- Let the profile save without a holiday calendar (#106) ([b29da33](https://github.com/igornast/who-is-out-of-office/commit/b29da332334b522a5aae5e2acb7e10226c06285d))
+- Give the admin photo upload the same size hint and checks as the profile (#107) ([23a43bd](https://github.com/igornast/who-is-out-of-office/commit/23a43bdc81d193a05069d9b90bd244b778dc3038))
+- Open the calendar filter as a bottom sheet on phones (#105) ([0be9844](https://github.com/igornast/who-is-out-of-office/commit/0be9844d7c49093aa726755e934a7de880b230b0))
+- Accept profile photos up to 15 MB and explain every rejection (#103) ([621e50f](https://github.com/igornast/who-is-out-of-office/commit/621e50f37c8caca523be7727a772f102b58b59ca))
+- Apply weekly digest schedule changes in the running worker (#97) ([2164f9c](https://github.com/igornast/who-is-out-of-office/commit/2164f9c3fcd15d1f58d9e124846764e8e0f57b8c))
+- Align Doctrine mapping with migrated schema ([b38b972](https://github.com/igornast/who-is-out-of-office/commit/b38b972d8b42c9c30a77b288f9efb9361706c0fd))
+- Guard the dev entrypoint and serve EasyAdmin assets in prod (#64) ([ab1d1ff](https://github.com/igornast/who-is-out-of-office/commit/ab1d1ff1ef3609f2aae493d3bd0bd802a64960d8))
+
+
+[0.5.0]: https://github.com/igornast/who-is-out-of-office/releases/tag/v0.5.0
+
+
 ## [0.4.0] — 2026-10-30
 
 ### Added
