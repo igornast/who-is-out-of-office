@@ -74,20 +74,56 @@ jobs:
                   GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
                   TAG: ${{ steps.ctx.outputs.tag }}
               run: |
+                  set -o pipefail
+
                   if git diff --quiet -- CHANGELOG.md; then
                       echo "CHANGELOG.md unchanged, nothing to commit"
                       exit 0
                   fi
 
-                  SHA=$(gh api "repos/${GITHUB_REPOSITORY}/contents/CHANGELOG.md?ref=main" --jq .sha)
-                  CONTENT=$(base64 -w0 CHANGELOG.md)
+                  # The commit replaces the whole file, so main must still have the version git-cliff started from.
+                  git fetch --quiet origin main
+                  HEAD_OID=$(git rev-parse FETCH_HEAD)
+                  # A re-run after the commit landed generates the same file again.
+                  if git diff --quiet "$HEAD_OID" -- CHANGELOG.md; then
+                      echo "CHANGELOG.md on main already has this change, nothing to commit"
+                      exit 0
+                  fi
+                  if ! git diff --quiet HEAD "$HEAD_OID" -- CHANGELOG.md; then
+                      echo "::error::CHANGELOG.md on main differs from the one this run started from, not overwriting it"
+                      exit 1
+                  fi
 
-                  gh api "repos/${GITHUB_REPOSITORY}/contents/CHANGELOG.md" \
-                      --method PUT \
-                      -f message="docs(changelog): update for ${TAG}" \
-                      -f content="${CONTENT}" \
-                      -f sha="${SHA}" \
-                      -f branch="main"
+                  # Built before gh runs, so a failing base64 or jq sends nothing.
+                  if ! PAYLOAD=$(base64 -w0 CHANGELOG.md | jq -Rs \
+                      --arg repo "$GITHUB_REPOSITORY" \
+                      --arg head "$HEAD_OID" \
+                      --arg headline "docs(changelog): update for ${TAG}" \
+                      '{
+                          query: "mutation($input: CreateCommitOnBranchInput!) { createCommitOnBranch(input: $input) { commit { oid } } }",
+                          variables: {input: {
+                              branch: {repositoryNameWithOwner: $repo, branchName: "main"},
+                              expectedHeadOid: $head,
+                              message: {headline: $headline},
+                              fileChanges: {additions: [{path: "CHANGELOG.md", contents: .}]}
+                          }}
+                      }'); then
+                      echo "::error::Could not build the commit payload, nothing was sent to GitHub"
+                      exit 1
+                  fi
+
+                  # GitHub signs commits made with createCommitOnBranch. gh exits non-zero on GraphQL errors.
+                  if ! RESPONSE=$(gh api graphql --input - <<< "$PAYLOAD"); then
+                      echo "::error::createCommitOnBranch failed, see the message above. Check main before retrying."
+                      exit 1
+                  fi
+
+                  if ! OID=$(jq -er '.data.createCommitOnBranch.commit.oid' <<< "$RESPONSE"); then
+                      echo "::error::No commit hash in the answer, check main before retrying: ${RESPONSE}"
+                      exit 1
+                  fi
+
+                  echo "Committed CHANGELOG.md to main: ${OID}"
 
             - name: Upsert GitHub release with generated notes
               if: steps.ctx.outputs.dry_run != 'true'
