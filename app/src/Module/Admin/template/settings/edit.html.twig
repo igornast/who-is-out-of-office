@@ -106,6 +106,12 @@
                     <p class="settings-card-desc">{{ 'crud.app_settings.panel.slack_desc'|trans(domain='admin') }}</p>
                 </div>
                 <div class="settings-card-body">
+                    <div class="field-choice form-group mb-3">
+                        <div class="form-widget">
+                            {{ form_row(form.slackRequestMode, {'attr': {'class': 'form-select'}}) }}
+                        </div>
+                    </div>
+
                     <div class="field-checkbox form-group mb-3">
                         <div class="checkbox-large">
                             {{ form_widget(form.skipWeekendHolidays) }}

@@ -89,6 +89,7 @@ stored in a YAML file. On the Docker production stack that file lives on a share
 | `leave_request.max_consecutive_days` | Maximum consecutive days per request (0 means unlimited) |
 | `notification.skip_weekend_holidays` | Leave public holidays that fall on a weekend out of notifications |
 | `mcp.enabled` | Let AI clients connect through MCP and OAuth (off by default) |
+| `slack.request_mode` | Post new leave requests to Slack with Approve and Reject buttons (`interactive`, the default) or with a link to the request (`informational`) |
 | `slack.status_sync_enabled` | Turn Slack status sync on or off |
 | `slack.weekly_digest_day`, `slack.weekly_digest_time`, `slack.weekly_digest_timezone` | When the Slack weekly digest is posted |
 | `organization.name` | Your organization's display name |
@@ -162,8 +163,8 @@ SLACK_ENABLED=true
 Set `SLACK_ENABLED=false` to run without Slack. The app hides its Slack settings and sends nothing to Slack.
 
 The app posts to two channels. `SLACK_AR_APPROVE_CHANNEL_ID` gets every new leave request, with
-buttons managers use to approve or reject it without leaving Slack.
-`SLACK_AR_HR_DIGEST_CHANNEL_ID` gets the weekly digest.
+buttons managers use to approve or reject it without leaving Slack, or with a link to the request
+if you turn the buttons off. `SLACK_AR_HR_DIGEST_CHANNEL_ID` gets the weekly digest.
 
 Incoming requests from Slack are checked against `SLACK_SIGNING_SECRET`, so only your Slack app
 can call the interactive endpoint. While the secret is empty, every request is rejected. The
@@ -174,7 +175,9 @@ check is in the `RequestVerifier` class in the Slack module.
 1. Create a Slack app and install it in your workspace. Grant the bot the `chat:write` scope,
    generate an OAuth token and put it in `SLACK_DSN`. Slack's
    [OAuth guide](https://api.slack.com/authentication/oauth-v2) has the details.
-2. In the app settings, open Interactivity & Shortcuts and set the Request URL to:
+2. In the Slack app settings, open Interactivity & Shortcuts and set the Request URL to the
+   address below. Only the Approve and Reject buttons need it, so skip this step if you post
+   requests with a link:
    ```
    https://your-domain.com/api/slack/interactive-endpoint
    ```
@@ -191,6 +194,12 @@ show the outcome.
 Admins and managers have to add their Slack member ID before they can decide from Slack. It's in
 Profile Settings, under Connected Services. If someone who can't decide clicks a button, the
 request and the message stay as they are, and only that person sees a reply that says why.
+
+If Slack can't reach your install, or you'd rather decide in the app, open App Settings and set
+New leave requests in the Slack Integration card to Informational only. New request messages then
+have a View request link instead of the buttons. It opens the request under Team Leave Requests,
+where the same rule decides who can approve or reject it. The Slack message doesn't change after
+that. Buttons on messages sent before the switch keep working while the request is pending.
 
 Users who have added their Slack member ID to their profile and enabled the app in Slack also
 get a direct message from the bot when their request is approved or rejected.

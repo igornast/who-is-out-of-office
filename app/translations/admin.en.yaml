@@ -552,6 +552,8 @@ crud:
             min_notice_days_help: Minimum number of days in advance a leave request must be submitted (0 = no minimum)
             max_consecutive_days: Max Consecutive Days
             max_consecutive_days_help: Maximum number of consecutive days allowed per leave request (0 = unlimited)
+            slack_request_mode: New leave requests
+            slack_request_mode_help: The Approve and Reject buttons need Interactivity set up in your Slack app. With the link, requests are approved or rejected in Who's OOO.
             skip_weekend_holidays: Skip weekend public holidays
             skip_weekend_holidays_help: When enabled, public holidays falling on Saturday or Sunday will not appear in Slack weekly digest notifications
             mcp_enabled: Enable MCP access
@@ -575,6 +577,9 @@ crud:
             FRI: Friday
             SAT: Saturday
             SUN: Sunday
+        slack_request_mode:
+            interactive: Interactive (buttons)
+            informational: Informational only (link)
         action:
             save: Save Changes
         flash:

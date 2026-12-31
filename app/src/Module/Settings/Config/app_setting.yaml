@@ -9,6 +9,7 @@ notification:
 mcp:
     enabled: false
 slack:
+    request_mode: interactive
     status_sync_enabled: false
     weekly_digest_day: MON
     weekly_digest_time: '08:15'

@@ -177,6 +177,7 @@ Entities are in `Infrastructure/Doctrine/Entity/` and mapped using XML files in 
 - Type-safe access via `SettingsFacade` with enum keys and validated DTOs
 - See [`Module/Settings/README.md`](app/src/Module/Settings/README.md) for available settings, adding new ones, and architecture details
 - In `docker-compose.prod.yml` the file lives on the shared `settings` volume (`APP_SETTINGS_FILE=/var/www/settings/app_setting.yaml`, set in compose so it overrides `app/.env.local`), mounted by `php` and `worker` so UI changes reach scheduled jobs and survive rebuilds. `docker/php/bin/seed-app-settings` (run by `start-fpm` and `start-worker`) copies the image defaults onto an empty volume and chowns the file to `www-data`; it never overwrites an existing file
+- `slack.request_mode` (`SlackRequestModeEnum`) decides how new leave requests are posted to Slack: `interactive` with Approve and Reject buttons (the default, also for a missing or unknown value) or `informational` with a link to the request. The interactive endpoint works in both modes
 
 #### MCP and OAuth
 

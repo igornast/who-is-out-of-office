@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Shared\Facade;
 
 use App\Shared\DTO\Settings\AppSettingsDTO;
+use App\Shared\Enum\SlackRequestModeEnum;
 use App\Shared\Exception\AppSettingsWriteException;
 
 interface AppSettingsFacadeInterface
@@ -24,6 +25,8 @@ interface AppSettingsFacadeInterface
     public function isMcpEnabled(): bool;
 
     public function isSlackStatusSyncEnabled(): bool;
+
+    public function slackRequestMode(): SlackRequestModeEnum;
 
     public function organizationName(): string;
 

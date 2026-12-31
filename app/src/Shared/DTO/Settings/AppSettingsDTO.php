@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Shared\DTO\Settings;
 
 use App\Shared\Enum\AppSettingsEnum;
+use App\Shared\Enum\SlackRequestModeEnum;
 use App\Shared\Enum\WeeklyDigestDayEnum;
 use Symfony\Component\Validator\Constraints as Assert;
 
@@ -48,6 +49,8 @@ class AppSettingsDTO
         public string $weeklyDigestTimezone = self::DEFAULT_WEEKLY_DIGEST_TIMEZONE,
         #[Assert\NotNull]
         public WeeklyDigestDayEnum $weeklyDigestDay = self::DEFAULT_WEEKLY_DIGEST_DAY,
+        #[Assert\NotNull]
+        public SlackRequestModeEnum $slackRequestMode = SlackRequestModeEnum::Interactive,
     ) {
     }
 
@@ -68,6 +71,7 @@ class AppSettingsDTO
             weeklyDigestDay: WeeklyDigestDayEnum::from(
                 self::getNestedValue($data, AppSettingsEnum::WEEKLY_DIGEST_DAY, self::DEFAULT_WEEKLY_DIGEST_DAY->value),
             ),
+            slackRequestMode: SlackRequestModeEnum::fromStoredValue(self::getNestedValue($data, AppSettingsEnum::SLACK_REQUEST_MODE)),
         );
     }
 
@@ -86,6 +90,7 @@ class AppSettingsDTO
         self::setNestedValue($result, AppSettingsEnum::WEEKLY_DIGEST_TIME, $this->weeklyDigestTime);
         self::setNestedValue($result, AppSettingsEnum::WEEKLY_DIGEST_TIMEZONE, $this->weeklyDigestTimezone);
         self::setNestedValue($result, AppSettingsEnum::WEEKLY_DIGEST_DAY, $this->weeklyDigestDay->value);
+        self::setNestedValue($result, AppSettingsEnum::SLACK_REQUEST_MODE, $this->slackRequestMode->value);
 
         return $result;
     }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\_fixtures\Shared\DTO\Settings;
 
 use App\Shared\DTO\Settings\AppSettingsDTO;
+use App\Shared\Enum\SlackRequestModeEnum;
 use App\Shared\Enum\WeeklyDigestDayEnum;
 use App\Tests\_fixtures\FixtureInterface;
 
@@ -30,6 +31,7 @@ class AppSettingsDTOFixture implements FixtureInterface
             'weeklyDigestTime' => '08:15',
             'weeklyDigestTimezone' => 'UTC',
             'weeklyDigestDay' => WeeklyDigestDayEnum::Monday,
+            'slackRequestMode' => SlackRequestModeEnum::Interactive,
         ];
     }
 }

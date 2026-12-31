@@ -8,6 +8,7 @@ use App\Module\Settings\UseCase\Command\UpdateAppSettingsValueCommandHandler;
 use App\Module\Settings\UseCase\Query\GetAllAppSettingsQueryHandler;
 use App\Module\Settings\UseCase\Query\GetAppSettingsValueQueryHandler;
 use App\Shared\Enum\AppSettingsEnum;
+use App\Shared\Enum\SlackRequestModeEnum;
 use App\Tests\_fixtures\Shared\DTO\Settings\AppSettingsDTOFixture;
 
 beforeEach(function (): void {
@@ -183,6 +184,28 @@ it('throws exception when slack status sync is not bool', function () {
 
     $this->facade->isSlackStatusSyncEnabled();
 })->throws(InvalidAppSettingTypeException::class);
+
+it('returns the stored Slack request mode', function (): void {
+    $this->appSettingValueHandler
+        ->expects('handle')
+        ->with(AppSettingsEnum::SLACK_REQUEST_MODE)
+        ->andReturn('informational');
+
+    expect($this->facade->slackRequestMode())->toBe(SlackRequestModeEnum::Informational);
+});
+
+it('falls back to interactive Slack requests', function (mixed $value): void {
+    $this->appSettingValueHandler
+        ->expects('handle')
+        ->with(AppSettingsEnum::SLACK_REQUEST_MODE)
+        ->andReturn($value);
+
+    expect($this->facade->slackRequestMode())->toBe(SlackRequestModeEnum::Interactive);
+})->with([
+    'missing' => [null],
+    'unknown string' => ['buttons'],
+    'not a string' => [42],
+]);
 
 it('returns true when MCP access is enabled', function (): void {
     $this->appSettingValueHandler

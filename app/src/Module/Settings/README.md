@@ -60,6 +60,7 @@ Settings/
 
 | Setting | Type | Description | Default |
 |---------|------|-------------|---------|
+| `request_mode` | enum (`SlackRequestModeEnum`) | How new leave requests are posted to Slack: `interactive` with Approve and Reject buttons, `informational` with a link to the request | `interactive` |
 | `status_sync_enabled` | boolean | Enable/disable the Slack status auto-sync feature (leave and public holidays) | `false` |
 | `weekly_digest_day` | enum (`WeeklyDigestDayEnum`) | Day of week the digest is sent (`MON`–`SUN`) | `MON` |
 | `weekly_digest_time` | string (`HH:MM`, 24h) | Time of day the digest is sent, interpreted in `weekly_digest_timezone` | `08:15` |
@@ -106,6 +107,7 @@ The app runs live, and a deployed `APP_SETTINGS_FILE` may predate newer settings
 - **`AppSettingsDTO::fromArray()` defaults every key.** Missing keys resolve to a documented default via `getNestedValue($data, $key, $default)` rather than yielding `null` (which would fail the DTO's non-nullable constructor). Canonical defaults live as constants on the DTO: `DEFAULT_ANNUAL_ALLOWANCE`, `DEFAULT_WEEKLY_DIGEST_DAY`, `DEFAULT_WEEKLY_DIGEST_TIME`, `DEFAULT_WEEKLY_DIGEST_TIMEZONE`.
 - **The facade falls back on missing values too.** `weeklyDigestCronExpression()` and `weeklyDigestTimezone()` read path-by-path via `GetAppSettingsValueQueryHandler` (*not* through `fromArray()`), so they apply the same defaults when a key is absent (`null`) instead of throwing `InvalidAppSettingTypeException`. This mirrors the existing `skipWeekendHolidays()` / `isSlackStatusSyncEnabled()` null-guard pattern.
 - **The facade guards invalid stored values.** `weekly_digest_day` is coerced with `WeeklyDigestDayEnum::tryFrom()`, `weekly_digest_time` is re-checked against `WEEKLY_DIGEST_TIME_PATTERN`, and the timezone is validated against `timezone_identifiers_list()` — each falling back to its default. This keeps manual config drift (hand-edited YAML) from producing a malformed cron or a bad timezone reaching the digest trigger. A genuine type mismatch (e.g. a non-string where a string is expected) still throws.
+- **`slack.request_mode` never throws on a bad value.** `slackRequestMode()` and `fromArray()` both use `SlackRequestModeEnum::fromStoredValue()`. A missing key, an unknown string or a value that isn't a string means `interactive`, and the next save writes that to the file.
 
 > **When adding a new setting, always pass a default to `getNestedValue()`** so an older `APP_SETTINGS_FILE` deserializes cleanly after deploy.
 
@@ -139,6 +141,7 @@ public function someMethod(): void
     $noticeDays = $this->appSettingsFacade->minNoticeDays();
     $maxDays = $this->appSettingsFacade->maxConsecutiveDays();
     $skipWeekendHolidays = $this->appSettingsFacade->skipWeekendHolidays();
+    $slackRequestMode = $this->appSettingsFacade->slackRequestMode(); // SlackRequestModeEnum
 
     // Weekly digest schedule (derived accessors used by the scheduler)
     $cron = $this->appSettingsFacade->weeklyDigestCronExpression(); // "15 8 * * MON"

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Infrastructure\Doctrine\Entity\User;
 use App\Shared\DTO\Settings\AppSettingsDTO;
+use App\Shared\Enum\SlackRequestModeEnum;
 use App\Shared\Exception\AppSettingsWriteException;
 use App\Shared\Facade\AppSettingsFacadeInterface;
 use App\Tests\_fixtures\Shared\DTO\Settings\AppSettingsDTOFixture;
@@ -58,6 +59,11 @@ class FailingSaveAppSettingsFacade implements AppSettingsFacadeInterface
     public function isSlackStatusSyncEnabled(): bool
     {
         return $this->settings->slackStatusSyncEnabled;
+    }
+
+    public function slackRequestMode(): SlackRequestModeEnum
+    {
+        return $this->settings->slackRequestMode;
     }
 
     public function organizationName(): string

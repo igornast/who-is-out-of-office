@@ -6,6 +6,8 @@ use App\Infrastructure\Slack\Exception\SlackNotificationPersistenceException;
 use App\Infrastructure\Slack\Repository\LeaveRequestSlackNotificationRepositoryInterface;
 use App\Infrastructure\Slack\UseCase\Command\NotifyNewLeaveRequestCommandHandler;
 use App\Shared\Enum\LeaveRequestStatusEnum;
+use App\Shared\Enum\SlackRequestModeEnum;
+use App\Shared\Facade\AppSettingsFacadeInterface;
 use App\Tests\_fixtures\Shared\DTO\LeaveRequest\LeaveRequestDTOFixture;
 use Ramsey\Uuid\Uuid;
 use Symfony\Component\Notifier\Bridge\Slack\SlackOptions;
@@ -13,18 +15,31 @@ use Symfony\Component\Notifier\Bridge\Slack\SlackSentMessage;
 use Symfony\Component\Notifier\ChatterInterface;
 use Symfony\Component\Notifier\Message\ChatMessage;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
+use Symfony\Component\Translation\Loader\ArrayLoader;
+use Symfony\Component\Translation\Translator;
 
 beforeEach(function (): void {
     $this->requestsApproveChannelId = 'C1234567890';
     $this->urlGenerator = mock(UrlGeneratorInterface::class);
     $this->chatter = mock(ChatterInterface::class);
     $this->slackNotificationRepository = mock(LeaveRequestSlackNotificationRepositoryInterface::class);
+    $this->appSettingsFacade = mock(AppSettingsFacadeInterface::class);
+    $this->appSettingsFacade
+        ->allows('slackRequestMode')
+        ->andReturn(SlackRequestModeEnum::Interactive)
+        ->byDefault();
+
+    $translator = new Translator('en');
+    $translator->addLoader('array', new ArrayLoader());
+    $translator->addResource('array', ['new_request.view_link' => 'Marker link text'], 'en', 'slack');
 
     $this->handler = new NotifyNewLeaveRequestCommandHandler(
         requestsApproveChannelId: $this->requestsApproveChannelId,
         urlGenerator: $this->urlGenerator,
         chatter: $this->chatter,
         slackNotificationRepository: $this->slackNotificationRepository,
+        appSettingsFacade: $this->appSettingsFacade,
+        translator: $translator,
     );
 });
 
@@ -174,4 +189,60 @@ it('wraps notification persistence failures after sending', function (): void {
         $this->handler->handle($leaveRequestDTO);
     })
         ->toThrow(SlackNotificationPersistenceException::class, $exception->getMessage());
+});
+
+it('changes only the last block in informational mode', function (): void {
+    $leaveRequestDTO = LeaveRequestDTOFixture::create([
+        'id' => Uuid::fromString('123e4567-e89b-12d3-a456-426614174000'),
+        'status' => LeaveRequestStatusEnum::Pending,
+        'approvedBy' => null,
+    ]);
+    $messages = [];
+
+    $this->appSettingsFacade
+        ->expects('slackRequestMode')
+        ->twice()
+        ->andReturn(SlackRequestModeEnum::Interactive, SlackRequestModeEnum::Informational);
+    $this->urlGenerator
+        ->expects('generate')
+        ->twice()
+        ->with(
+            'app_dashboard_app_users_detail',
+            ['entityId' => $leaveRequestDTO->user->id],
+            UrlGeneratorInterface::ABSOLUTE_URL
+        )
+        ->andReturn('https://example.com/user');
+    $this->urlGenerator
+        ->expects('generate')
+        ->once()
+        ->with(
+            'app_dashboard_app_team_leave_requests_detail',
+            ['entityId' => $leaveRequestDTO->id->toString()],
+            UrlGeneratorInterface::ABSOLUTE_URL
+        )
+        ->andReturn('https://example.com/team/request');
+    $this->chatter
+        ->expects('send')
+        ->twice()
+        ->andReturnUsing(function (ChatMessage $message) use (&$messages) {
+            $messages[] = $message;
+        });
+
+    $this->handler->handle($leaveRequestDTO);
+    $this->handler->handle($leaveRequestDTO);
+
+    [$interactive, $informational] = $messages;
+    $interactiveOptions = $interactive->getOptions()->toArray();
+    $informationalOptions = $informational->getOptions()->toArray();
+
+    expect($interactiveOptions['blocks'])->toHaveCount(5)
+        ->and($informationalOptions['blocks'])->toHaveCount(5)
+        ->and($informational->getSubject())->toBe($interactive->getSubject())
+        ->and($informationalOptions['channel'])->toBe($interactiveOptions['channel'])
+        ->and(array_slice($informationalOptions['blocks'], 0, 4))->toBe(array_slice($interactiveOptions['blocks'], 0, 4))
+        ->and($interactiveOptions['blocks'][4]['type'])->toBe('actions')
+        ->and($informationalOptions['blocks'][4])->toBe([
+            'type' => 'section',
+            'text' => ['type' => 'mrkdwn', 'text' => '<https://example.com/team/request|Marker link text>'],
+        ]);
 });

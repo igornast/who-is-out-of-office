@@ -3,3 +3,5 @@ decision:
         not_linked: "Nothing was changed. Your Slack account isn't linked to a user in Who's OOO. Add your Slack member ID in your <%url%|profile settings>, then try again."
         inactive: "Nothing was changed. Your account in Who's OOO is inactive."
         not_allowed: "Nothing was changed. You can't decide on this request. Admins can decide on any request except their own, and managers on requests from their direct reports."
+new_request:
+    view_link: View request
