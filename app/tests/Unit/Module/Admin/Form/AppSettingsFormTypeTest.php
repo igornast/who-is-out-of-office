@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 use App\Module\Admin\Form\AppSettingsFormType;
 use App\Shared\DTO\Settings\AppSettingsDTO;
+use App\Shared\Enum\SlackRequestModeEnum;
 use App\Shared\Enum\WeeklyDigestDayEnum;
+use App\Tests\_fixtures\Shared\DTO\Settings\AppSettingsDTOFixture;
 use Symfony\Component\Form\Extension\Core\Type\CheckboxType;
 use Symfony\Component\Form\Extension\Core\Type\EnumType;
 use Symfony\Component\Form\Extension\Core\Type\IntegerType;
@@ -44,7 +46,7 @@ it('adds all expected fields with correct types', function (): void {
     $formType->configureOptions($resolver);
     $formType->buildForm($builder, $resolver->resolve());
 
-    expect($fields)->toHaveCount(12)
+    expect($fields)->toHaveCount(13)
         ->and($fields['autoApprove']['type'])->toBe(CheckboxType::class)
         ->and($fields['autoApproveDelay']['type'])->toBe(IntegerType::class)
         ->and($fields['defaultAnnualAllowance']['type'])->toBe(IntegerType::class)
@@ -56,7 +58,11 @@ it('adds all expected fields with correct types', function (): void {
         ->and($fields['organizationName']['type'])->toBe(TextType::class)
         ->and($fields['weeklyDigestDay']['type'])->toBe(EnumType::class)
         ->and($fields['weeklyDigestTime']['type'])->toBe(TimeType::class)
-        ->and($fields['weeklyDigestTimezone']['type'])->toBe(TimezoneType::class);
+        ->and($fields['weeklyDigestTimezone']['type'])->toBe(TimezoneType::class)
+        ->and($fields['slackRequestMode']['type'])->toBe(EnumType::class)
+        ->and($fields['slackRequestMode']['options']['class'])->toBe(SlackRequestModeEnum::class)
+        ->and($fields['slackRequestMode']['options']['choice_label'](SlackRequestModeEnum::Informational))
+        ->toBe('crud.app_settings.slack_request_mode.informational');
 });
 
 it('checkbox fields are not required', function (): void {
@@ -106,7 +112,8 @@ it('integer fields are required', function (): void {
         ->and($fields['organizationName']['required'])->toBeTrue()
         ->and($fields['weeklyDigestDay']['required'])->toBeTrue()
         ->and($fields['weeklyDigestTime']['required'])->toBeTrue()
-        ->and($fields['weeklyDigestTimezone']['required'])->toBeTrue();
+        ->and($fields['weeklyDigestTimezone']['required'])->toBeTrue()
+        ->and($fields['slackRequestMode']['required'])->toBeTrue();
 });
 
 it('enables Slack fields by default', function (): void {
@@ -154,6 +161,7 @@ it('keeps stored Slack settings when a Slack-disabled form is submitted', functi
         weeklyDigestTime: '10:30',
         weeklyDigestTimezone: 'Europe/Warsaw',
         weeklyDigestDay: WeeklyDigestDayEnum::Wednesday,
+        slackRequestMode: SlackRequestModeEnum::Informational,
     );
     $form = Forms::createFormFactory()->create(
         AppSettingsFormType::class,
@@ -176,5 +184,31 @@ it('keeps stored Slack settings when a Slack-disabled form is submitted', functi
         ->and($settings->slackStatusSyncEnabled)->toBeTrue()
         ->and($settings->weeklyDigestDay)->toBe(WeeklyDigestDayEnum::Wednesday)
         ->and($settings->weeklyDigestTime)->toBe('10:30')
-        ->and($settings->weeklyDigestTimezone)->toBe('Europe/Warsaw');
+        ->and($settings->weeklyDigestTimezone)->toBe('Europe/Warsaw')
+        ->and($form->has('slackRequestMode'))->toBeFalse()
+        ->and($settings->slackRequestMode)->toBe(SlackRequestModeEnum::Informational);
+});
+
+it('rejects an unknown Slack request mode', function (): void {
+    $settings = AppSettingsDTOFixture::create(['slackRequestMode' => SlackRequestModeEnum::Informational]);
+    $form = Forms::createFormFactory()->create(AppSettingsFormType::class, $settings);
+
+    $form->submit([
+        'autoApprove' => false,
+        'autoApproveDelay' => 3,
+        'defaultAnnualAllowance' => 21,
+        'minNoticeDays' => 2,
+        'maxConsecutiveDays' => 6,
+        'skipWeekendHolidays' => false,
+        'mcpEnabled' => false,
+        'slackStatusSyncEnabled' => false,
+        'organizationName' => 'Acme',
+        'weeklyDigestDay' => 'WED',
+        'weeklyDigestTime' => '10:30',
+        'weeklyDigestTimezone' => 'Europe/Warsaw',
+        'slackRequestMode' => 'buttons',
+    ]);
+
+    expect($form->get('slackRequestMode')->isSynchronized())->toBeFalse()
+        ->and($settings->slackRequestMode)->toBe(SlackRequestModeEnum::Informational);
 });

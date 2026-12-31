@@ -8,11 +8,14 @@ use App\Infrastructure\Slack\Exception\SlackNotificationPersistenceException;
 use App\Infrastructure\Slack\Repository\LeaveRequestSlackNotificationRepositoryInterface;
 use App\Shared\DTO\LeaveRequest\LeaveRequestDTO;
 use App\Shared\Enum\LeaveRequestStatusEnum;
+use App\Shared\Enum\SlackRequestModeEnum;
+use App\Shared\Facade\AppSettingsFacadeInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Notifier\Bridge\Slack\SlackOptions;
 use Symfony\Component\Notifier\ChatterInterface;
 use Symfony\Component\Notifier\Message\ChatMessage;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
+use Symfony\Contracts\Translation\TranslatorInterface;
 
 class NotifyNewLeaveRequestCommandHandler
 {
@@ -22,6 +25,8 @@ class NotifyNewLeaveRequestCommandHandler
         private readonly UrlGeneratorInterface $urlGenerator,
         private readonly ChatterInterface $chatter,
         private readonly LeaveRequestSlackNotificationRepositoryInterface $slackNotificationRepository,
+        private readonly AppSettingsFacadeInterface $appSettingsFacade,
+        private readonly TranslatorInterface $translator,
     ) {
     }
 
@@ -80,30 +85,7 @@ class NotifyNewLeaveRequestCommandHandler
                         ],
                     ],
                 ],
-                [
-                    'type' => 'actions',
-                    'elements' => [
-                        [
-                            'type' => 'button',
-                            'text' => ['type' => 'plain_text', 'text' => ' ✅ Approve ', 'emoji' => true],
-                            'style' => 'primary',
-                            'value' => sprintf(
-                                'leave-request_%s_%s',
-                                LeaveRequestStatusEnum::Approved->value,
-                                $leaveRequestDTO->id->toString()
-                            ),
-                        ],
-                        [
-                            'type' => 'button',
-                            'text' => ['type' => 'plain_text', 'text' => ' 🚫 Reject ', 'emoji' => true],
-                            'value' => sprintf(
-                                'leave-request_%s_%s',
-                                LeaveRequestStatusEnum::Rejected->value,
-                                $leaveRequestDTO->id->toString()
-                            ),
-                        ],
-                    ],
-                ],
+                $this->createDecisionBlock($leaveRequestDTO),
             ],
         ]);
 
@@ -120,5 +102,69 @@ class NotifyNewLeaveRequestCommandHandler
                 throw new SlackNotificationPersistenceException($exception);
             }
         }
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function createDecisionBlock(LeaveRequestDTO $leaveRequestDTO): array
+    {
+        return match ($this->appSettingsFacade->slackRequestMode()) {
+            SlackRequestModeEnum::Interactive => $this->createButtonsBlock($leaveRequestDTO),
+            SlackRequestModeEnum::Informational => $this->createRequestLinkBlock($leaveRequestDTO),
+        };
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function createButtonsBlock(LeaveRequestDTO $leaveRequestDTO): array
+    {
+        return [
+            'type' => 'actions',
+            'elements' => [
+                [
+                    'type' => 'button',
+                    'text' => ['type' => 'plain_text', 'text' => ' ✅ Approve ', 'emoji' => true],
+                    'style' => 'primary',
+                    'value' => sprintf(
+                        'leave-request_%s_%s',
+                        LeaveRequestStatusEnum::Approved->value,
+                        $leaveRequestDTO->id->toString()
+                    ),
+                ],
+                [
+                    'type' => 'button',
+                    'text' => ['type' => 'plain_text', 'text' => ' 🚫 Reject ', 'emoji' => true],
+                    'value' => sprintf(
+                        'leave-request_%s_%s',
+                        LeaveRequestStatusEnum::Rejected->value,
+                        $leaveRequestDTO->id->toString()
+                    ),
+                ],
+            ],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function createRequestLinkBlock(LeaveRequestDTO $leaveRequestDTO): array
+    {
+        return [
+            'type' => 'section',
+            'text' => [
+                'type' => 'mrkdwn',
+                'text' => sprintf(
+                    '<%s|%s>',
+                    $this->urlGenerator->generate(
+                        'app_dashboard_app_team_leave_requests_detail',
+                        ['entityId' => $leaveRequestDTO->id->toString()],
+                        UrlGeneratorInterface::ABSOLUTE_URL
+                    ),
+                    $this->translator->trans('new_request.view_link', domain: 'slack'),
+                ),
+            ],
+        ];
     }
 }

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Shared\DTO\Settings\AppSettingsDTO;
+use App\Shared\Enum\SlackRequestModeEnum;
 use App\Shared\Enum\WeeklyDigestDayEnum;
 use App\Tests\_fixtures\Shared\DTO\Settings\AppSettingsDTOFixture;
 use Symfony\Component\Validator\Validation;
@@ -144,6 +145,27 @@ it('ships with MCP access disabled', function (): void {
     $settings = Yaml::parseFile(dirname(__DIR__, 5).'/src/Module/Settings/Config/app_setting.yaml');
 
     expect($settings['mcp']['enabled'])->toBeFalse();
+});
+
+it('round-trips the Slack request mode', function (): void {
+    $dto = AppSettingsDTO::fromArray(['slack' => ['request_mode' => 'informational']]);
+
+    expect($dto->slackRequestMode)->toBe(SlackRequestModeEnum::Informational)
+        ->and($dto->toArray()['slack']['request_mode'])->toBe('informational');
+});
+
+it('defaults to interactive Slack requests', function (array $data): void {
+    expect(AppSettingsDTO::fromArray($data)->slackRequestMode)->toBe(SlackRequestModeEnum::Interactive);
+})->with([
+    'missing key' => [[]],
+    'unknown string' => [['slack' => ['request_mode' => 'buttons']]],
+    'not a string' => [['slack' => ['request_mode' => true]]],
+]);
+
+it('ships with interactive Slack requests', function (): void {
+    $settings = Yaml::parseFile(dirname(__DIR__, 5).'/src/Module/Settings/Config/app_setting.yaml');
+
+    expect($settings['slack']['request_mode'])->toBe('interactive');
 });
 
 it('rejects an invalid digest time and timezone', function (): void {

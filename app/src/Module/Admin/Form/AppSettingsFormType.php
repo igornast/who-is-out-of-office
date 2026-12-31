@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Module\Admin\Form;
 
 use App\Shared\DTO\Settings\AppSettingsDTO;
+use App\Shared\Enum\SlackRequestModeEnum;
 use App\Shared\Enum\WeeklyDigestDayEnum;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\CheckboxType;
@@ -24,6 +25,7 @@ class AppSettingsFormType extends AbstractType
         'weeklyDigestDay',
         'weeklyDigestTime',
         'weeklyDigestTimezone',
+        'slackRequestMode',
     ];
 
     public function buildForm(FormBuilderInterface $builder, array $options): void
@@ -51,6 +53,13 @@ class AppSettingsFormType extends AbstractType
             ->add('maxConsecutiveDays', IntegerType::class, [
                 'label' => 'crud.app_settings.field.max_consecutive_days',
                 'help' => 'crud.app_settings.field.max_consecutive_days_help',
+                'required' => true,
+            ])
+            ->add('slackRequestMode', EnumType::class, [
+                'class' => SlackRequestModeEnum::class,
+                'choice_label' => fn (SlackRequestModeEnum $case): string => 'crud.app_settings.slack_request_mode.'.$case->value,
+                'label' => 'crud.app_settings.field.slack_request_mode',
+                'help' => 'crud.app_settings.field.slack_request_mode_help',
                 'required' => true,
             ])
             ->add('skipWeekendHolidays', CheckboxType::class, [

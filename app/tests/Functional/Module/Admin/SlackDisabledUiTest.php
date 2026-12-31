@@ -15,6 +15,7 @@ const APP_SETTINGS_SLACK_SELECTORS = [
     'select[name="app_settings_form[weeklyDigestDay]"]',
     'input[name="app_settings_form[weeklyDigestTime]"]',
     'select[name="app_settings_form[weeklyDigestTimezone]"]',
+    'select[name="app_settings_form[slackRequestMode]"]',
 ];
 
 it('hides the Slack and weekly digest settings when Slack is disabled', function (): void {

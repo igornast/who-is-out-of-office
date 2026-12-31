@@ -10,6 +10,7 @@ use App\Module\Settings\UseCase\Query\GetAllAppSettingsQueryHandler;
 use App\Module\Settings\UseCase\Query\GetAppSettingsValueQueryHandler;
 use App\Shared\DTO\Settings\AppSettingsDTO;
 use App\Shared\Enum\AppSettingsEnum;
+use App\Shared\Enum\SlackRequestModeEnum;
 use App\Shared\Enum\WeeklyDigestDayEnum;
 use App\Shared\Facade\AppSettingsFacadeInterface;
 use App\Shared\Exception\AppSettingsWriteException;
@@ -122,6 +123,13 @@ final class SettingsFacade implements AppSettingsFacadeInterface
         }
 
         return $value;
+    }
+
+    public function slackRequestMode(): SlackRequestModeEnum
+    {
+        return SlackRequestModeEnum::fromStoredValue(
+            $this->appSettingValueHandler->handle(AppSettingsEnum::SLACK_REQUEST_MODE),
+        );
     }
 
     public function organizationName(): string
