@@ -104,7 +104,7 @@ Admin/
 
 | Controller | Route | Access | Description |
 |---|---|---|---|
-| `UserCrudController` | CRUD `/my-team` | `ROLE_ADMIN` | Full user CRUD with invitation system |
+| `UserCrudController` | CRUD `/my-organization` | `ROLE_USER` | User list and profiles, with invitation system. Only `ROLE_ADMIN` can create and edit users |
 | `TeamMembersCrudController` | CRUD `/team/members` | `ROLE_ADMIN` or `ROLE_MANAGER` | Read-only view of direct reports |
 | `UserProfileSettingsController` | `/app/user/profile` | `ROLE_USER` | Profile edit form (name, working days, calendar, image) |
 
