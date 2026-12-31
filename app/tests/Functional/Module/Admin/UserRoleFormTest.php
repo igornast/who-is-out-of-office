@@ -260,67 +260,6 @@ it('keeps only the user role when a legacy typo role was the only stored role', 
         ->and($reloaded->roles)->toBe([RoleEnum::User->value]);
 });
 
-it('hides roles and password from managers on the edit page', function (): void {
-    $user = createRoleFormTestUser($this->em, [RoleEnum::User->value]);
-    $manager = $this->em->getRepository(User::class)->findOneBy(['email' => 'manager@whoisooo.app']);
-    $this->client->loginUser($manager);
-
-    $crawler = $this->client->request('GET', sprintf('/app/dashboard/my-organization/%s/edit', $user->id->toString()));
-
-    expect($this->client->getResponse()->getStatusCode())->toBe(200)
-        ->and($crawler->filter('input[name="User[roles][]"]'))->toHaveCount(0)
-        ->and($crawler->filter('input[name="User[plainPassword]"]'))->toHaveCount(0);
-});
-
-it('ignores a role forged by a manager', function (): void {
-    $user = createRoleFormTestUser($this->em, [RoleEnum::User->value]);
-    $originalPassword = $user->password;
-    $manager = $this->em->getRepository(User::class)->findOneBy(['email' => 'manager@whoisooo.app']);
-    $this->client->loginUser($manager);
-
-    $crawler = $this->client->request('GET', sprintf('/app/dashboard/my-organization/%s/edit', $user->id->toString()));
-    $form = $crawler->filter('button.action-saveAndReturn')->form();
-    $values = $form->getPhpValues();
-    $values['User']['roles'] = [RoleEnum::Admin->value];
-    $values['User']['plainPassword'] = 'forged-password';
-    $this->client->request($form->getMethod(), $form->getUri(), $values, $form->getPhpFiles());
-
-    $this->em->clear();
-    $reloaded = $this->em->find(User::class, $user->id);
-
-    expect($this->client->getResponse()->isRedirection())->toBeTrue()
-        ->and($reloaded)->toBeInstanceOf(User::class)
-        ->and($reloaded->roles)->toBe([RoleEnum::User->value])
-        ->and($reloaded->password)->toBe($originalPassword);
-});
-
-it('ignores a forged admin role when a manager edits their own record', function (): void {
-    $manager = createRoleFormTestUser($this->em, [RoleEnum::Manager->value]);
-    $originalPassword = $manager->password;
-    $this->client->loginUser($manager);
-
-    $crawler = $this->client->request('GET', sprintf('/app/dashboard/my-organization/%s/edit', $manager->id->toString()));
-
-    expect($this->client->getResponse()->getStatusCode())->toBe(200)
-        ->and($crawler->filter('input[name="User[roles][]"]'))->toHaveCount(0)
-        ->and($crawler->filter('input[name="User[plainPassword]"]'))->toHaveCount(0);
-
-    $form = $crawler->filter('button.action-saveAndReturn')->form();
-    $values = $form->getPhpValues();
-    $values['User']['roles'] = [RoleEnum::Admin->value];
-    $values['User']['plainPassword'] = 'forged-password';
-    $this->client->request($form->getMethod(), $form->getUri(), $values, $form->getPhpFiles());
-
-    $this->em->clear();
-    $reloaded = $this->em->find(User::class, $manager->id);
-
-    expect($this->client->getResponse()->isRedirection())->toBeTrue()
-        ->and($reloaded)->toBeInstanceOf(User::class)
-        ->and($reloaded->roles)->not->toContain(RoleEnum::Admin->value)
-        ->and($reloaded->roles)->toEqualCanonicalizing([RoleEnum::Manager->value, RoleEnum::User->value])
-        ->and($reloaded->password)->toBe($originalPassword);
-});
-
 it('shows the roles checkboxes and password field to a user with both admin and manager roles', function (): void {
     $adminAndManager = createRoleFormTestUser($this->em, [RoleEnum::Admin->value, RoleEnum::Manager->value]);
     $target = createRoleFormTestUser($this->em, [RoleEnum::User->value]);
@@ -334,20 +273,13 @@ it('shows the roles checkboxes and password field to a user with both admin and 
         ->and($crawler->filter('input[name="User[plainPassword]"]'))->toHaveCount(1);
 });
 
-it('shows the security tab to an administrator but not to a manager on the edit page', function (): void {
+it('shows the security tab to an administrator on the edit page', function (): void {
     $target = createRoleFormTestUser($this->em, [RoleEnum::User->value]);
-    $securityTab = 'a[href="#tab-security"], #tab-security';
 
-    $adminCrawler = $this->client->request('GET', sprintf('/app/dashboard/my-organization/%s/edit', $target->id->toString()));
-
-    $manager = createRoleFormTestUser($this->em, [RoleEnum::Manager->value]);
-    $this->client->loginUser($manager);
-    $managerCrawler = $this->client->request('GET', sprintf('/app/dashboard/my-organization/%s/edit', $target->id->toString()));
+    $crawler = $this->client->request('GET', sprintf('/app/dashboard/my-organization/%s/edit', $target->id->toString()));
 
     expect($this->client->getResponse()->getStatusCode())->toBe(200)
-        ->and($managerCrawler->filter('#tab-employee-of-record')->count())->toBe(1)
-        ->and($managerCrawler->filter($securityTab))->toHaveCount(0)
-        ->and($adminCrawler->filter($securityTab))->toHaveCount(2);
+        ->and($crawler->filter('a[href="#tab-security"], #tab-security'))->toHaveCount(2);
 });
 
 it('denies the edit page to a user with only the user role', function (): void {
@@ -359,3 +291,79 @@ it('denies the edit page to a user with only the user role', function (): void {
 
     expect($this->client->getResponse()->getStatusCode())->toBe(403);
 });
+
+dataset('managerEditTargets', ['administrator', 'not their report', 'own report', 'own record']);
+
+function createManagerEditTarget(EntityManagerInterface $em, User $manager, string $target): User
+{
+    if ('own record' === $target) {
+        return $manager;
+    }
+
+    $user = createRoleFormTestUser($em, ['administrator' === $target ? RoleEnum::Admin->value : RoleEnum::User->value]);
+
+    if ('own report' === $target) {
+        $user->manager = $manager;
+        $em->flush();
+    }
+
+    return $user;
+}
+
+it('denies the edit page to a manager', function (string $target): void {
+    $manager = createRoleFormTestUser($this->em, [RoleEnum::Manager->value]);
+    $user = createManagerEditTarget($this->em, $manager, $target);
+    $this->client->loginUser($manager);
+
+    $this->client->request('GET', sprintf('/app/dashboard/my-organization/%s/edit', $user->id->toString()));
+
+    expect($this->client->getResponse()->getStatusCode())->toBe(403);
+})->with('managerEditTargets');
+
+it('saves nothing when a manager submits the edit form', function (string $target): void {
+    $manager = createRoleFormTestUser($this->em, [RoleEnum::Manager->value]);
+    $user = createManagerEditTarget($this->em, $manager, $target);
+    $storedRoles = $user->roles;
+    $storedPassword = $user->password;
+
+    $crawler = $this->client->request('GET', sprintf('/app/dashboard/my-organization/%s/edit', $user->id->toString()));
+    $form = $crawler->filter('button.action-saveAndReturn')->form();
+    $values = $form->getPhpValues();
+    $values['User']['firstName'] = 'Changed';
+    $values['User']['roles'] = [RoleEnum::Admin->value, RoleEnum::Manager->value];
+    $values['User']['plainPassword'] = 'changed-password';
+
+    $this->client->loginUser($manager);
+    $this->client->request($form->getMethod(), $form->getUri(), $values, $form->getPhpFiles());
+
+    $this->em->clear();
+    $reloaded = $this->em->find(User::class, $user->id);
+
+    expect($this->client->getResponse()->getStatusCode())->toBe(403)
+        ->and($reloaded)->toBeInstanceOf(User::class)
+        ->and($reloaded->firstName)->toBe('Role')
+        ->and($reloaded->roles)->toBe($storedRoles)
+        ->and($reloaded->password)->toBe($storedPassword);
+})->with('managerEditTargets');
+
+it('shows the list and the profile with an edit action only for administrators', function (string $role, bool $canEdit): void {
+    $viewer = createRoleFormTestUser($this->em, [$role]);
+    $user = createRoleFormTestUser($this->em, [RoleEnum::User->value]);
+    $this->client->loginUser($viewer);
+
+    $list = $this->client->request('GET', sprintf('/app/dashboard/my-organization?query=%s', urlencode($user->lastName)));
+
+    expect($this->client->getResponse()->getStatusCode())->toBe(200)
+        ->and($list->filter(sprintf('tr[data-id="%s"]', $user->id->toString())))->toHaveCount(1)
+        ->and($list->filter('.action-edit')->count() > 0)->toBe($canEdit)
+        ->and($list->filter('tr[data-default-action-url*="/edit"]')->count() > 0)->toBe($canEdit);
+
+    $detail = $this->client->request('GET', sprintf('/app/dashboard/my-organization/%s', $user->id->toString()));
+
+    expect($this->client->getResponse()->getStatusCode())->toBe(200)
+        ->and($detail->filter('#tab-employee-of-record'))->toHaveCount(1)
+        ->and($detail->filter('.action-edit')->count() > 0)->toBe($canEdit);
+})->with([
+    'administrator' => [RoleEnum::Admin->value, true],
+    'manager' => [RoleEnum::Manager->value, false],
+]);
