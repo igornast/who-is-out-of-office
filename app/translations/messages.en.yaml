@@ -154,6 +154,10 @@ error:
         page_title: "Page Not Found - Who's OOO"
         title: Page Not Found
         description: "The page you're looking for doesn't exist or has been moved. It may have taken a day off."
+    malformed_id:
+        page_title: "Invalid ID - Who's OOO"
+        title: Invalid ID
+        description: The ID in this request has the wrong format.
     generic:
         page_title: "Error - Who's OOO"
         code: Oops

@@ -10,6 +10,7 @@ use App\Shared\DTO\UserDTO;
 use App\Shared\Enum\BalanceLedgerSourceEnum;
 use App\Shared\Enum\LeaveRequestStatusEnum;
 use App\Shared\Enum\RoleEnum;
+use App\Shared\Exception\MalformedIdException;
 use App\Shared\Facade\LeaveRequestFacadeInterface;
 use App\Shared\Facade\UserFacadeInterface;
 use App\Tests\_fixtures\Shared\DTO\LeaveRequest\LeaveRequestDTOFixture;
@@ -25,6 +26,20 @@ beforeEach(function (): void {
         leaveRequestFacade: $this->leaveRequestFacade,
         userFacade: $this->userFacade
     );
+});
+
+it('rejects a malformed leave request id before it reads anything', function (): void {
+    $notificationDTO = new InteractiveNotificationDTO(
+        status: LeaveRequestStatusEnum::Approved,
+        type: 'leave-request',
+        identifier: '1',
+        channel: 'C1234567890',
+        responseUrl: null,
+        memberId: 'U123456',
+    );
+    $this->leaveRequestFacade->expects('getById')->never();
+
+    expect(fn () => $this->handler->handle($notificationDTO))->toThrow(MalformedIdException::class);
 });
 
 it('throws exception when leave request not found', function () {
