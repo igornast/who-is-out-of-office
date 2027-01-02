@@ -443,6 +443,10 @@ When adding new fields to the User entity/DTO, you **must** also add explicit ma
 
 Raw SQL queries use `UserDTO::fromArray()`. When adding fields, handle cases where the column may not exist in older data or test fixtures that build arrays manually (use `isset()` check or provide defaults).
 
+### Malformed IDs
+
+`MalformedIdSubscriber` answers 400 when a route parameter named `id`, `entityId` or `userId` is not a UUID. Use one of these names for a new id parameter, or add the new name to `ID_PARAMETERS`. For an id from a request body, check `Uuid::isValid()` and throw `MalformedIdException`. Never catch `ValueNotConvertible`: a broken stored value throws it too and must stay a 500.
+
 ### Doctrine Migrations on Live Data (MySQL 8.4)
 
 The app runs live with existing data, so migrations must be backfill-safe. Key rules when adding columns to non-empty tables:

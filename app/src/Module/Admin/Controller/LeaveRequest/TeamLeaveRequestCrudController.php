@@ -13,6 +13,7 @@ use App\Shared\DTO\LeaveRequest\LeaveRequestDTO;
 use App\Shared\DTO\UserDTO;
 use App\Shared\Enum\LeaveRequestPermission;
 use App\Shared\Enum\LeaveRequestStatusEnum;
+use App\Shared\Exception\MalformedIdException;
 use App\Shared\Facade\LeaveRequestFacadeInterface;
 use Doctrine\ORM\QueryBuilder;
 use EasyCorp\Bundle\EasyAdminBundle\Attribute\AdminRoute;
@@ -36,6 +37,7 @@ use EasyCorp\Bundle\EasyAdminBundle\Field\NumberField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
 use EasyCorp\Bundle\EasyAdminBundle\Filter\ChoiceFilter;
 use EasyCorp\Bundle\EasyAdminBundle\Router\AdminUrlGenerator;
+use Ramsey\Uuid\Uuid;
 use Symfony\Component\ExpressionLanguage\Expression;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
@@ -235,6 +237,10 @@ class TeamLeaveRequestCrudController extends AppAbstractCrudController
             || !$this->isCsrfTokenValid($csrfTokenId, $batchActionDto->getCsrfToken())
         ) {
             return $this->redirectToIndex();
+        }
+
+        if (!array_all($batchActionDto->getEntityIds(), static fn (mixed $id): bool => Uuid::isValid((string) $id))) {
+            throw new MalformedIdException();
         }
 
         $approver = UserDTO::fromEntity($this->getUser());

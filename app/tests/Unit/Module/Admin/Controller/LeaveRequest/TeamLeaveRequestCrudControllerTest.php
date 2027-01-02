@@ -199,7 +199,7 @@ it('skips a request the approver cannot decide without sending an email', functi
             'user' => UserDTOFixture::create(['id' => Uuid::uuid4()->toString(), 'managerId' => Uuid::uuid4()->toString()]),
         ]),
     };
-    $id = $leaveRequest?->id->toString() ?? 'missing-id';
+    $id = $leaveRequest?->id->toString() ?? Uuid::uuid4()->toString();
     $this->leaveRequestFacade->expects('getById')->once()->with($id)->andReturn($leaveRequest);
     $this->leaveRequestFacade->expects('updateAndRestoreBalanceIfNeeded')->never();
     $this->emailFacade->expects('sendLeaveRequestApprovedEmail')->never();

@@ -10,10 +10,12 @@ use App\Module\Admin\Form\NewLeaveRequestFormType;
 use App\Shared\DTO\Holiday\PublicHolidayDTO;
 use App\Shared\DTO\LeaveRequest\LeaveRequestDTO;
 use App\Shared\Enum\LeaveRequestStatusEnum;
+use App\Shared\Exception\MalformedIdException;
 use App\Shared\Facade\HolidayFacadeInterface;
 use App\Shared\Facade\LeaveRequestFacadeInterface;
 use App\Shared\Enum\LeaveRequestSubmissionViolationEnum;
 use App\Shared\Handler\LeaveRequest\Command\SubmitLeaveRequestCommand;
+use Ramsey\Uuid\Uuid;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\Form\FormInterface;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
@@ -21,6 +23,7 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 use Symfony\UX\LiveComponent\Attribute\AsLiveComponent;
 use Symfony\UX\LiveComponent\Attribute\LiveAction;
 use Symfony\UX\LiveComponent\Attribute\LiveProp;
+use Symfony\UX\LiveComponent\Attribute\PostHydrate;
 use Symfony\UX\LiveComponent\ComponentWithFormTrait;
 use Symfony\UX\LiveComponent\DefaultActionTrait;
 
@@ -42,6 +45,14 @@ class LeaveRequestForm extends AbstractController
         private readonly LeaveRequestFacadeInterface $leaveRequestFacade,
         private readonly HolidayFacadeInterface $holidayFacade,
     ) {
+    }
+
+    #[PostHydrate]
+    public function rejectMalformedLeaveType(): void
+    {
+        if (null !== $this->leaveType && '' !== $this->leaveType && !Uuid::isValid($this->leaveType)) {
+            throw new MalformedIdException();
+        }
     }
 
     /**

@@ -11,8 +11,10 @@ use App\Shared\DTO\LeaveRequest\LeaveRequestDTO;
 use App\Shared\DTO\UserDTO;
 use App\Shared\Enum\BalanceLedgerSourceEnum;
 use App\Shared\Enum\LeaveRequestStatusEnum;
+use App\Shared\Exception\MalformedIdException;
 use App\Shared\Facade\LeaveRequestFacadeInterface;
 use App\Shared\Facade\UserFacadeInterface;
+use Ramsey\Uuid\Uuid;
 
 class UpdateLeaveRequestWithInteractiveNotificationCommandHandler
 {
@@ -24,6 +26,10 @@ class UpdateLeaveRequestWithInteractiveNotificationCommandHandler
 
     public function handle(InteractiveNotificationDTO $notificationDTO): ?LeaveRequestDTO
     {
+        if (!Uuid::isValid($notificationDTO->identifier)) {
+            throw new MalformedIdException();
+        }
+
         $leaveRequestDTO = $this->leaveRequestFacade->getById($notificationDTO->identifier);
 
         if (null === $leaveRequestDTO) {
