@@ -217,7 +217,7 @@ The OAuth namespace is configured as `@AppOAuth` and points to `src/Module/OAuth
 #### Login Throttling
 - `main` enables `login_throttling` in `config/packages/security.yaml`: 5 failed or refused attempts per username and IP, and 25 per IP, in each 15-minute window
 - Limiter state lives in `cache.rate_limiter`, the filesystem-backed `cache.app` pool shared by all PHP-FPM workers in the single PHP container. Only failed or refused attempts consume tokens; a successful password sign-in clears the username+IP bucket. Messages are in `translations/security.en.yaml`
-- The 2FA check uses the same buckets. Five wrong codes also block the password step for that email and IP, count toward the per-IP limit, and a throttled 2FA check still displays "invalid code"
+- 2FA codes are limited by the app's own `two_factor_login` limiter (`TwoFactorRateLimitSubscriber`): 5 codes per account in 15 minutes from any IP, reset only by a completed 2FA sign-in. `login_throttling` can refuse a code too, through a separate bucket per account and IP, which a password sign-in doesn't clear, and the shared per-IP limit; a refused code still displays "invalid code"
 - `reset-test-db` clears the limiter pool before each test run. `just pest-file` and IDE test runs skip that reset, so repeated runs within 15 minutes can trip the limiter; run `just db-reset-test` first
 
 #### Password Reset Limits

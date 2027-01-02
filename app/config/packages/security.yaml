@@ -40,6 +40,7 @@ security:
                 enable_csrf: true
                 csrf_parameter: _csrf_token
                 csrf_token_id: two_factor
+                time_limit: 120
                 success_handler: App\Infrastructure\Security\OAuthAwareTwoFactorSuccessHandler
             logout:
                 path: /logout
