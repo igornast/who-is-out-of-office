@@ -20,7 +20,40 @@ beforeEach(function (): void {
     $this->em = self::getContainer()->get(EntityManagerInterface::class);
     $this->periodRepository = self::getContainer()->get(LeavePeriodRepository::class);
     $this->ledgerRepository = self::getContainer()->get(BalanceLedgerEntryRepository::class);
-    $this->user = $this->em->getRepository(User::class)->findOneBy(['email' => 'admin@whoisooo.app']);
+    $this->user = new User(
+        id: Uuid::uuid4(),
+        firstName: 'Ledger',
+        lastName: 'User',
+        email: sprintf('ledger-user-%s@example.com', Uuid::uuid4()->toString()),
+        password: 'password',
+        currentLeaveBalance: 12,
+    );
+    $this->em->persist($this->user);
+    $this->em->flush();
+
+    $previousStart = new DateTimeImmutable('-2 years');
+    $previousPeriodId = Uuid::uuid4()->toString();
+
+    $this->periodRepository->add(new LeavePeriodDTO(
+        id: $previousPeriodId,
+        userId: $this->user->id->toString(),
+        allowanceGranted: 18,
+        openingBalance: 5,
+        startDate: $previousStart,
+        endDate: $previousStart->modify('+1 year'),
+    ));
+
+    $this->ledgerRepository->add(new BalanceLedgerEntryDTO(
+        id: Uuid::uuid4()->toString(),
+        userId: $this->user->id->toString(),
+        leavePeriodId: $previousPeriodId,
+        delta: 18,
+        balanceBefore: 5,
+        balanceAfter: 23,
+        type: BalanceLedgerEntryTypeEnum::Accrual,
+        source: BalanceLedgerSourceEnum::Scheduler,
+        createdAt: new DateTimeImmutable(),
+    ));
 });
 
 afterEach(function (): void {
@@ -30,9 +63,10 @@ afterEach(function (): void {
 it('stores a period and returns it as the open period', function () {
     $userId = $this->user->id->toString();
     $start = new DateTimeImmutable('-3 months');
+    $periodId = Uuid::uuid4()->toString();
 
     $this->periodRepository->add(new LeavePeriodDTO(
-        id: Uuid::uuid4()->toString(),
+        id: $periodId,
         userId: $userId,
         allowanceGranted: 24,
         openingBalance: 3,
@@ -43,6 +77,7 @@ it('stores a period and returns it as the open period', function () {
     $open = $this->periodRepository->findOpenForUser($userId);
 
     expect($open)->not->toBeNull()
+        ->and($open->id)->toBe($periodId)
         ->and($open->allowanceGranted)->toBe(24)
         ->and($open->openingBalance)->toBe(3)
         ->and($open->isOpen())->toBeTrue();
@@ -175,16 +210,7 @@ it('locks a user row and returns the DTO', function () {
 });
 
 it('does not overwrite newer ledger-owned state during a generic user update', function () {
-    $user = new User(
-        id: Uuid::uuid4(),
-        firstName: 'Stale',
-        lastName: 'Balance',
-        email: sprintf('stale-balance-%s@example.com', Uuid::uuid4()->toString()),
-        password: 'password',
-        currentLeaveBalance: 12,
-    );
-    $this->em->persist($user);
-    $this->em->flush();
+    $user = $this->user;
 
     $userRepository = self::getContainer()->get(UserRepository::class);
     $staleDTO = $userRepository->findOneById($user->id->toString());
