@@ -9,6 +9,7 @@ use App\Module\LeaveRequest\UseCase\Command\UpdateLeaveRequestWithBalanceCommand
 use App\Module\LeaveRequest\UseCase\Command\WithdrawLeaveRequestCommandHandler;
 use App\Module\LeaveRequest\UseCase\Query\CalculateWorkDaysQueryHandler;
 use App\Module\LeaveRequest\UseCase\Query\CanDecideLeaveRequestQueryHandler;
+use App\Module\LeaveRequest\UseCase\Query\CanWithdrawLeaveRequestQueryHandler;
 use App\Module\LeaveRequest\UseCase\Query\CheckLeaveRequestSubmissionQueryHandler;
 use App\Module\LeaveRequest\UseCase\Query\CountAbsencesThisWeekQueryHandler;
 use App\Module\LeaveRequest\UseCase\Query\CountAllPendingRequestsQueryHandler;
@@ -71,6 +72,7 @@ beforeEach(function (): void {
     $this->markExternalStatusSyncedHandler = mock(MarkExternalStatusSyncedCommandHandler::class);
     $this->forUsersBetweenHandler = mock(GetLeaveRequestsForUsersBetweenQueryHandler::class);
     $this->canDecideLeaveRequestHandler = mock(CanDecideLeaveRequestQueryHandler::class);
+    $this->canWithdrawLeaveRequestHandler = mock(CanWithdrawLeaveRequestQueryHandler::class);
 
     $this->facade = new LeaveRequestFacade(
         getCalculateWorkDaysHandler: $this->calculateWorkDaysHandler,
@@ -101,6 +103,7 @@ beforeEach(function (): void {
         markExternalStatusSyncedHandler: $this->markExternalStatusSyncedHandler,
         forUsersBetweenHandler: $this->forUsersBetweenHandler,
         canDecideLeaveRequestHandler: $this->canDecideLeaveRequestHandler,
+        canWithdrawLeaveRequestHandler: $this->canWithdrawLeaveRequestHandler,
     );
 });
 
@@ -481,6 +484,17 @@ it('delegates canDecide to handler', function (bool $decision): void {
     $this->canDecideLeaveRequestHandler->expects('handle')->once()->with($user, $leaveRequest)->andReturn($decision);
 
     expect($this->facade->canDecide($user, $leaveRequest))->toBe($decision);
+})->with([
+    'allowed' => [true],
+    'not allowed' => [false],
+]);
+
+it('delegates canWithdraw to handler', function (bool $allowed): void {
+    $user = UserDTOFixture::create();
+    $leaveRequest = LeaveRequestDTOFixture::create();
+    $this->canWithdrawLeaveRequestHandler->expects('handle')->once()->with($user, $leaveRequest)->andReturn($allowed);
+
+    expect($this->facade->canWithdraw($user, $leaveRequest))->toBe($allowed);
 })->with([
     'allowed' => [true],
     'not allowed' => [false],

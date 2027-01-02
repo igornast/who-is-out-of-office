@@ -11,10 +11,12 @@ use App\Module\Admin\Controller\AppAbstractCrudController;
 use App\Module\Admin\Service\AutoApproveColumnState;
 use App\Module\Admin\Service\AutoApproveColumnStateResolver;
 use App\Shared\DTO\LeaveRequest\LeaveRequestDTO;
+use App\Shared\DTO\UserDTO;
 use App\Shared\Enum\LeaveRequestPermission;
 use App\Shared\Enum\LeaveRequestStatusEnum;
 use App\Shared\Enum\RoleEnum;
 use App\Shared\Facade\AppSettingsFacadeInterface;
+use App\Shared\Facade\LeaveRequestFacadeInterface;
 use Doctrine\ORM\QueryBuilder;
 use EasyCorp\Bundle\EasyAdminBundle\Attribute\AdminRoute;
 use EasyCorp\Bundle\EasyAdminBundle\Collection\FieldCollection;
@@ -49,6 +51,7 @@ class LeaveRequestCrudController extends AppAbstractCrudController
         private readonly CsrfTokenManagerInterface $csrfTokenManager,
         private readonly AutoApproveColumnStateResolver $autoApproveColumnStateResolver,
         private readonly AppSettingsFacadeInterface $appSettingsFacade,
+        private readonly LeaveRequestFacadeInterface $leaveRequestFacade,
     ) {
     }
 
@@ -204,7 +207,7 @@ class LeaveRequestCrudController extends AppAbstractCrudController
 
     private function shouldDisplayWithdrawAction(): \Closure
     {
-        return fn (LeaveRequest $request) => in_array($request->status, [LeaveRequestStatusEnum::Pending, LeaveRequestStatusEnum::Approved], true) && $this->getUser() === $request->user;
+        return fn (LeaveRequest $request) => $this->leaveRequestFacade->canWithdraw(UserDTO::fromEntity($this->getUser()), LeaveRequestDTO::fromEntity($request));
     }
 
     private function shouldDisplayApproveRejectAction(): \Closure

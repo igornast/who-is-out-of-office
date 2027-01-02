@@ -49,6 +49,18 @@ it('returns 403 when user is not found', function (): void {
     expect($response->getStatusCode())->toBe(Response::HTTP_FORBIDDEN);
 });
 
+it('returns 403 for an inactive user with a valid secret', function (): void {
+    $userDTO = UserDTOFixture::create(['id' => 'user-id', 'isActive' => false]);
+    $this->userFacade->expects('getUser')->with('user-id')->andReturn($userDTO);
+    $this->calendarRequestVerifier->allows('isValid')->andReturn(true);
+    $this->userFacade->shouldNotReceive('getCalendarSubscriptionConfig');
+    $this->leaveRequestFacade->shouldNotReceive('getLeaveRequestsForUsersBetween');
+
+    $response = ($this->controller)('user-id', 'valid-secret');
+
+    expect($response->getStatusCode())->toBe(Response::HTTP_FORBIDDEN);
+});
+
 it('returns ical calendar response with correct headers when request is valid', function (): void {
     $userDTO = UserDTOFixture::create(['id' => 'user-id']);
     $this->userFacade->expects('getUser')->with('user-id')->andReturn($userDTO);

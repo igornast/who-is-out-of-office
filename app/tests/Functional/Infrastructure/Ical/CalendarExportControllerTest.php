@@ -34,6 +34,37 @@ it('returns 403 for invalid secret', function (): void {
     expect($this->client->getResponse()->getStatusCode())->toBe(403);
 });
 
+it('answers an inactive user like a wrong link and works again after reactivation', function (): void {
+    $connection = $this->em->getConnection();
+    $email = 'mei.chen@whoisooo.app';
+    $user = $this->em->getRepository(User::class)->findOneBy(['email' => $email]);
+    $path = parse_url($this->urlGenerator->generateForUser(UserDTO::fromEntity($user)), PHP_URL_PATH);
+
+    try {
+        $this->client->request('GET', sprintf('/api/calendar/%s/badsecret.ics', $user->id->toString()));
+        $wrongLink = $this->client->getResponse();
+
+        $connection->executeStatement('UPDATE user SET is_active = 0 WHERE email = ?', [$email]);
+        $this->em->clear();
+
+        $this->client->request('GET', $path);
+        $inactive = $this->client->getResponse();
+
+        expect($inactive->getStatusCode())->toBe(403)
+            ->and($inactive->getStatusCode())->toBe($wrongLink->getStatusCode())
+            ->and($inactive->getContent())->toBe($wrongLink->getContent())
+            ->and($inactive->headers->get('Content-Type'))->toBe($wrongLink->headers->get('Content-Type'));
+
+        $connection->executeStatement('UPDATE user SET is_active = 1 WHERE email = ?', [$email]);
+        $this->client->request('GET', $path);
+
+        expect($this->client->getResponse()->getStatusCode())->toBe(200)
+            ->and($this->client->getResponse()->getContent())->toContain('BEGIN:VCALENDAR');
+    } finally {
+        $connection->executeStatement('UPDATE user SET is_active = 1 WHERE email = ?', [$email]);
+    }
+});
+
 it('auto config (null/null) returns valid calendar with own leave and teammate leave', function (): void {
     // Ensure subscription config is null/null (auto mode)
     $this->manager->calendarSubscriptionTeamMemberIds = null;

@@ -537,6 +537,75 @@ it('allows user to withdraw own approved request', function (): void {
         ->and($updatedUser->currentLeaveBalance)->toBe($usage->balanceBefore);
 });
 
+it('keeps approved leave that has started', function (string $startDate): void {
+    $connection = $this->em->getConnection();
+    $id = $this->approvedRequest->id->toString();
+    $userFacade = self::getContainer()->get(UserFacadeInterface::class);
+    $userFacade->openInitialLeavePeriod($this->regularUser->id->toString());
+    $balanceBefore = (int) $connection->fetchOne('SELECT current_leave_balance FROM user WHERE email = ?', ['user@whoisooo.app']);
+
+    try {
+        $userFacade->recordBalanceChange(new RecordBalanceChangeCommand(
+            userId: $this->regularUser->id->toString(),
+            delta: -5,
+            type: BalanceLedgerEntryTypeEnum::Usage,
+            source: BalanceLedgerSourceEnum::App,
+            actorUserId: $this->regularUser->id->toString(),
+            leaveRequestId: $id,
+        ));
+        $balance = (int) $connection->fetchOne('SELECT current_leave_balance FROM user WHERE email = ?', ['user@whoisooo.app']);
+
+        $this->client->loginUser($this->regularUser);
+        $withdrawUrl = findActionUrl($this->client->request('GET', leaveRequestDetailUrl($id)), 'withdraw');
+        expect($withdrawUrl)->not->toBeNull();
+
+        $connection->executeStatement('UPDATE leave_request SET start_date = ? WHERE id = ?', [
+            new DateTimeImmutable($startDate)->format('Y-m-d H:i:s'),
+            $id,
+        ]);
+
+        $this->client->request('POST', $withdrawUrl);
+        $response = $this->client->getResponse();
+        $data = json_decode($response->getContent(), true);
+
+        expect($response->getStatusCode())->toBe(422)
+            ->and($data['success'])->toBeFalse()
+            ->and($data['message'])->toBe('Approved leave can only be withdrawn before its start date.')
+            ->and($connection->fetchOne('SELECT status FROM leave_request WHERE id = ?', [$id]))->toBe('approved')
+            ->and((int) $connection->fetchOne('SELECT current_leave_balance FROM user WHERE email = ?', ['user@whoisooo.app']))->toBe($balance)
+            ->and((int) $connection->fetchOne('SELECT COUNT(*) FROM balance_ledger_entry WHERE leave_request_id = ? AND type = ?', [$id, 'restoration']))->toBe(0);
+
+        $crawler = $this->client->request('GET', leaveRequestDetailUrl($id));
+        expect($this->client->getResponse()->getStatusCode())->toBe(200)
+            ->and(findActionUrl($crawler, 'withdraw'))->toBeNull();
+    } finally {
+        $connection->executeStatement('UPDATE leave_request SET start_date = ? WHERE id = ?', [
+            new DateTimeImmutable('+40 days')->format('Y-m-d H:i:s'),
+            $id,
+        ]);
+        $connection->executeStatement('DELETE FROM balance_ledger_entry WHERE leave_request_id = ?', [$id]);
+        $connection->executeStatement('UPDATE user SET current_leave_balance = ? WHERE email = ?', [$balanceBefore, 'user@whoisooo.app']);
+    }
+})->with(['starts today' => 'today', 'started three days ago' => '-3 days']);
+
+it('withdraws a pending request whose start date has passed', function (): void {
+    $id = $this->pendingRequest->id->toString();
+    $this->em->getConnection()->executeStatement('UPDATE leave_request SET start_date = ? WHERE id = ?', [
+        new DateTimeImmutable('-3 days')->format('Y-m-d H:i:s'),
+        $id,
+    ]);
+    $this->em->clear();
+
+    $this->client->loginUser($this->regularUser);
+    $withdrawUrl = findActionUrl($this->client->request('GET', leaveRequestDetailUrl($id)), 'withdraw');
+    expect($withdrawUrl)->not->toBeNull();
+
+    $this->client->request('POST', $withdrawUrl);
+
+    expect($this->client->getResponse()->getStatusCode())->toBe(200)
+        ->and($this->em->getConnection()->fetchOne('SELECT status FROM leave_request WHERE id = ?', [$id]))->toBe('withdrawn');
+});
+
 it('restores the balance when a user withdraws a pending request', function (): void {
     $userFacade = self::getContainer()->get(UserFacadeInterface::class);
     $userFacade->openInitialLeavePeriod($this->regularUser->id->toString());

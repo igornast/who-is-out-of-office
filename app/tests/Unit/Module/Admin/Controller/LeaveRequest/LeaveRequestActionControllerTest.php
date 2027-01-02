@@ -241,6 +241,25 @@ describe('withdraw', function (): void {
             ->toBe('translated:leave_request.action.error.status_changed');
     });
 
+    it('returns 422 with the translated message when approved leave has started', function (): void {
+        $leaveRequest = LeaveRequestDTOFixture::create([
+            'status' => LeaveRequestStatusEnum::Approved,
+            'user' => UserDTOFixture::create(['id' => $this->currentUserId->toString()]),
+        ]);
+
+        $this->leaveRequestFacade->expects('getById')->andReturn($leaveRequest);
+        $this->authChecker->expects('isGranted')->andReturn(true);
+        $this->leaveRequestFacade->expects('withdraw')->once()->andThrow(
+            new LeaveRequestWithdrawalRejectedException(LeaveRequestWithdrawalViolationEnum::AlreadyStarted),
+        );
+
+        $response = $this->controller->withdraw(jsonRequest(), $leaveRequest->id->toString());
+
+        expect($response->getStatusCode())->toBe(Response::HTTP_UNPROCESSABLE_ENTITY)
+            ->and(json_decode($response->getContent(), true)['message'])
+            ->toBe('translated:leave_request.action.error.already_started');
+    });
+
     it('returns 403 when the facade rejects withdrawal because the actor is not the owner', function (): void {
         $leaveRequest = LeaveRequestDTOFixture::create([
             'status' => LeaveRequestStatusEnum::Pending,

@@ -47,6 +47,7 @@ class McpToolErrorMapper
             $key = match ($exception->violation) {
                 LeaveRequestWithdrawalViolationEnum::NotFound, LeaveRequestWithdrawalViolationEnum::NotOwner => 'mcp.error.leave_request_not_found',
                 LeaveRequestWithdrawalViolationEnum::NotWithdrawable => 'mcp.error.not_withdrawable',
+                LeaveRequestWithdrawalViolationEnum::AlreadyStarted => 'mcp.error.already_started',
                 LeaveRequestWithdrawalViolationEnum::StatusChanged => 'mcp.error.status_changed',
             };
 

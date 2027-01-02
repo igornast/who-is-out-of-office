@@ -11,9 +11,11 @@ use App\Shared\Facade\EmailFacadeInterface;
 use App\Shared\Facade\UserFacadeInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\DependencyInjection\Attribute\Target;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Messenger\Exception\ExceptionInterface as MessengerExceptionInterface;
+use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
@@ -25,6 +27,10 @@ class PasswordResetRequestController extends AbstractController
         private readonly EmailFacadeInterface $emailFacade,
         private readonly TranslatorInterface $translator,
         private readonly LoggerInterface $logger,
+        #[Target('password_reset_request_email')]
+        private readonly RateLimiterFactoryInterface $emailLimiter,
+        #[Target('password_reset_request_ip')]
+        private readonly RateLimiterFactoryInterface $ipLimiter,
     ) {
     }
 
@@ -35,7 +41,7 @@ class PasswordResetRequestController extends AbstractController
         $form->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {
-            $token = $this->userFacade->createPasswordResetToken($dto->email);
+            $token = $this->isWithinLimits($request, $dto->email) ? $this->userFacade->createPasswordResetToken($dto->email) : null;
 
             if (null !== $token) {
                 try {
@@ -56,5 +62,11 @@ class PasswordResetRequestController extends AbstractController
             'form' => $form->createView(),
             'notice' => is_string($notice) ? PasswordResetNoticeEnum::tryFrom($notice) : null,
         ]);
+    }
+
+    private function isWithinLimits(Request $request, string $email): bool
+    {
+        return $this->ipLimiter->create($request->getClientIp() ?? 'unknown')->consume()->isAccepted()
+            && $this->emailLimiter->create(strtolower($email))->consume()->isAccepted();
     }
 }

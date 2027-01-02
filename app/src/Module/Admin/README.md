@@ -94,7 +94,7 @@ Admin/
 |---|---|---|---|
 | `LeaveRequestCrudController` | CRUD `/leave-request` | `ROLE_USER` | User's own leave requests (admins see all). A detail page opens for any signed-in user while the request is pending or approved, otherwise only for the employee, their manager and admins |
 | `TeamLeaveRequestCrudController` | CRUD `/team/leave-requests` | `ROLE_ADMIN` or `ROLE_MANAGER` | Team leave requests with approve/reject/batch actions. A detail page opens only for admins and the employee's manager |
-| `LeaveRequestActionController` | `/app/leave-request/{id}/withdraw` | Voter | Withdraw a leave request through `LeaveRequestFacade::withdraw()` (POST) |
+| `LeaveRequestActionController` | `/app/leave-request/{id}/withdraw` | Voter | Withdraw a leave request through `LeaveRequestFacade::withdraw()` (POST). Approved leave can be withdrawn only before its start date |
 | | `/app/leave-request/{id}/approve` | Voter | Approve a leave request (POST) |
 | | `/app/leave-request/{id}/reject` | Voter | Reject a leave request (POST) |
 | | `/app/leave-requests/new` | `ROLE_USER` | New leave request form (GET) |

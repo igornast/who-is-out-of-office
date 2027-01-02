@@ -41,6 +41,7 @@ it('maps every expected tool error with its exact translation arguments', functi
     'withdrawal not found' => [new LeaveRequestWithdrawalRejectedException(LeaveRequestWithdrawalViolationEnum::NotFound), 'mcp.error.leave_request_not_found', [], 'mcp', 'not found'],
     'withdrawal not owner' => [new LeaveRequestWithdrawalRejectedException(LeaveRequestWithdrawalViolationEnum::NotOwner), 'mcp.error.leave_request_not_found', [], 'mcp', 'not found'],
     'withdrawal not withdrawable' => [new LeaveRequestWithdrawalRejectedException(LeaveRequestWithdrawalViolationEnum::NotWithdrawable), 'mcp.error.not_withdrawable', [], 'mcp', 'not withdrawable'],
+    'withdrawal already started' => [new LeaveRequestWithdrawalRejectedException(LeaveRequestWithdrawalViolationEnum::AlreadyStarted), 'mcp.error.already_started', [], 'mcp', 'already started'],
     'withdrawal status changed' => [new LeaveRequestWithdrawalRejectedException(LeaveRequestWithdrawalViolationEnum::StatusChanged), 'mcp.error.status_changed', [], 'mcp', 'status changed'],
 ]);
 

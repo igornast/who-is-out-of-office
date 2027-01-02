@@ -4,6 +4,14 @@ framework:
             policy: fixed_window
             limit: 5
             interval: '15 minutes'
+        password_reset_request_email:
+            policy: fixed_window
+            limit: 3
+            interval: '1 hour'
+        password_reset_request_ip:
+            policy: fixed_window
+            limit: 10
+            interval: '1 hour'
         oauth_authorize_decision:
             policy: fixed_window
             limit: 30

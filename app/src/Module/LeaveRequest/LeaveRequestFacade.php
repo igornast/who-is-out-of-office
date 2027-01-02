@@ -11,6 +11,7 @@ use App\Module\LeaveRequest\UseCase\Command\UpdateLeaveRequestWithBalanceCommand
 use App\Module\LeaveRequest\UseCase\Command\WithdrawLeaveRequestCommandHandler;
 use App\Module\LeaveRequest\UseCase\Query\CalculateWorkDaysQueryHandler;
 use App\Module\LeaveRequest\UseCase\Query\CanDecideLeaveRequestQueryHandler;
+use App\Module\LeaveRequest\UseCase\Query\CanWithdrawLeaveRequestQueryHandler;
 use App\Module\LeaveRequest\UseCase\Query\CheckLeaveRequestSubmissionQueryHandler;
 use App\Module\LeaveRequest\UseCase\Query\CountAbsencesThisWeekQueryHandler;
 use App\Module\LeaveRequest\UseCase\Query\GetAllLeaveTypesQueryHandler;
@@ -76,6 +77,7 @@ final class LeaveRequestFacade implements LeaveRequestFacadeInterface
         private readonly MarkExternalStatusSyncedCommandHandler $markExternalStatusSyncedHandler,
         private readonly GetLeaveRequestsForUsersBetweenQueryHandler $forUsersBetweenHandler,
         private readonly CanDecideLeaveRequestQueryHandler $canDecideLeaveRequestHandler,
+        private readonly CanWithdrawLeaveRequestQueryHandler $canWithdrawLeaveRequestHandler,
     ) {
     }
 
@@ -110,6 +112,11 @@ final class LeaveRequestFacade implements LeaveRequestFacadeInterface
     public function canDecide(UserDTO $user, LeaveRequestDTO $leaveRequest): bool
     {
         return $this->canDecideLeaveRequestHandler->handle($user, $leaveRequest);
+    }
+
+    public function canWithdraw(UserDTO $user, LeaveRequestDTO $leaveRequest): bool
+    {
+        return $this->canWithdrawLeaveRequestHandler->handle($user, $leaveRequest);
     }
 
     public function getLeaveTypeById(string $id): ?LeaveRequestTypeDTO
