@@ -100,6 +100,7 @@ login:
     page_title: "Who's OOO | Sign In"
     forgot_password: Forgot your password?
     username_placeholder: you@company.com
+    two_factor_expired: Your sign-in took longer than 2 minutes. Please sign in again.
 
 password_reset:
     request:

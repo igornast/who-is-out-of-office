@@ -14,3 +14,6 @@ parameters:
         - '#generateBirthdaysSection\(\) should return#'
         - '#generateHeaderSection\(\) should return#'
         - '#generateEmptyDigestMessage\(\) should return#'
+        -
+            identifier: missingType.iterableValue
+            path: config/reference.php
