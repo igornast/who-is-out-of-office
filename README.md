@@ -198,11 +198,14 @@ request and the message stay as they are, and only that person sees a reply that
 If Slack can't reach your install, or you'd rather decide in the app, open App Settings and set
 New leave requests in the Slack Integration card to Informational only. New request messages then
 have a View request link instead of the buttons. It opens the request under Team Leave Requests,
-where the same rule decides who can approve or reject it. The Slack message doesn't change after
-that. Buttons on messages sent before the switch keep working while the request is pending.
+where the same rule decides who can approve or reject it. That message changes only if the
+request is approved automatically; a decision made in the app leaves it as it is. Buttons on
+messages sent before the switch keep working while the request is pending.
 
 Users who have added their Slack member ID to their profile and enabled the app in Slack also
-get a direct message from the bot when their request is approved or rejected.
+get a direct message from the bot when their request is approved or rejected with the Slack
+buttons, or approved automatically. A decision made in the app sends no direct message, only the
+email notification.
 
 ### Weekly digest
 

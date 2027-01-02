@@ -182,3 +182,13 @@ it('rejects an invalid digest time and timezone', function (): void {
     expect($paths)->toContain('weeklyDigestTime')
         ->and($paths)->toContain('weeklyDigestTimezone');
 });
+
+it('defaults to Monday for an unusable weekly digest day', function (mixed $storedDay): void {
+    $dto = AppSettingsDTO::fromArray(['slack' => ['weekly_digest_day' => $storedDay]]);
+
+    expect($dto->weeklyDigestDay)->toBe(WeeklyDigestDayEnum::Monday);
+})->with([
+    'unknown string' => 'FUNDAY',
+    'empty key' => null,
+    'not a string' => 42,
+]);

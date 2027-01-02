@@ -4,5 +4,6 @@ parameters:
 
 framework:
     notifier:
+        message_bus: false
         chatter_transports:
             slack: '%env(default:slack.disabled_dsn:trim:SLACK_DSN)%'

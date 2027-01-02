@@ -6,6 +6,7 @@ namespace App\Infrastructure\Slack\UseCase\Command;
 
 use App\Infrastructure\Slack\Repository\LeaveRequestSlackNotificationRepositoryInterface;
 use App\Shared\DTO\LeaveRequest\LeaveRequestDTO;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\Notifier\Bridge\Slack\UpdateMessageSlackOptions;
 use Symfony\Component\Notifier\ChatterInterface;
 use Symfony\Component\Notifier\Message\ChatMessage;
@@ -17,6 +18,7 @@ class UpdateAutoApprovedSlackNotificationCommandHandler
         private readonly LeaveRequestSlackNotificationRepositoryInterface $slackNotificationRepository,
         private readonly ChatterInterface $chatter,
         private readonly UrlGeneratorInterface $urlGenerator,
+        private readonly LoggerInterface $logger,
     ) {
     }
 
@@ -43,6 +45,13 @@ class UpdateAutoApprovedSlackNotificationCommandHandler
 
         $options = new UpdateMessageSlackOptions($notification->channelId, $notification->messageTs);
 
-        $this->chatter->send(new ChatMessage($messageText)->options($options));
+        try {
+            $this->chatter->send(new ChatMessage($messageText)->options($options));
+        } catch (\Throwable $exception) {
+            $this->logger->error('[SLACK][AUTO-APPROVE]: Failed to update the leave request message.', [
+                'leave_request_id' => $leaveRequestDTO->id->toString(),
+                'exception' => $exception->getMessage(),
+            ]);
+        }
     }
 }

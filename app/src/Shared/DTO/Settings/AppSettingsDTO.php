@@ -68,9 +68,7 @@ class AppSettingsDTO
             organizationName: self::getNestedValue($data, AppSettingsEnum::ORGANIZATION_NAME, ''),
             weeklyDigestTime: self::getNestedValue($data, AppSettingsEnum::WEEKLY_DIGEST_TIME, self::DEFAULT_WEEKLY_DIGEST_TIME),
             weeklyDigestTimezone: self::getNestedValue($data, AppSettingsEnum::WEEKLY_DIGEST_TIMEZONE, self::DEFAULT_WEEKLY_DIGEST_TIMEZONE),
-            weeklyDigestDay: WeeklyDigestDayEnum::from(
-                self::getNestedValue($data, AppSettingsEnum::WEEKLY_DIGEST_DAY, self::DEFAULT_WEEKLY_DIGEST_DAY->value),
-            ),
+            weeklyDigestDay: self::resolveWeeklyDigestDay(self::getNestedValue($data, AppSettingsEnum::WEEKLY_DIGEST_DAY)),
             slackRequestMode: SlackRequestModeEnum::fromStoredValue(self::getNestedValue($data, AppSettingsEnum::SLACK_REQUEST_MODE)),
         );
     }
@@ -93,6 +91,15 @@ class AppSettingsDTO
         self::setNestedValue($result, AppSettingsEnum::SLACK_REQUEST_MODE, $this->slackRequestMode->value);
 
         return $result;
+    }
+
+    private static function resolveWeeklyDigestDay(mixed $storedDay): WeeklyDigestDayEnum
+    {
+        if (!is_string($storedDay)) {
+            return self::DEFAULT_WEEKLY_DIGEST_DAY;
+        }
+
+        return WeeklyDigestDayEnum::tryFrom($storedDay) ?? self::DEFAULT_WEEKLY_DIGEST_DAY;
     }
 
     private static function getNestedValue(array $data, AppSettingsEnum $setting, mixed $default = null): mixed
