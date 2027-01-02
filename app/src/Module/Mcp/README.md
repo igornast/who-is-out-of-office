@@ -2,7 +2,7 @@
 
 The MCP module exposes the application's leave features as a Streamable HTTP resource at `/mcp`. A user can list their own leave requests, check their balance, list leave types, submit a request, or withdraw one. The user always comes from the OAuth bearer token, so no request parameter can select another user.
 
-Write tools call `LeaveRequestFacadeInterface::submit()` and `withdraw()`, the same write paths used by the web application. A submitted request is always created with `pending` status. No MCP tool approves or rejects a request. For balance-affecting leave types, the days are deducted at submission through the balance ledger with `BalanceLedgerSourceEnum::Mcp`, whose value is `mcp`. The saved-request event notifies approvers by email and Slack through the same listeners as a web submission. A user can withdraw only their own pending or approved request. Withdrawal restores the days when they were deducted and sends the withdrawal notification.
+Write tools call `LeaveRequestFacadeInterface::submit()` and `withdraw()`, the same write paths used by the web application. A submitted request is always created with `pending` status. No MCP tool approves or rejects a request. For balance-affecting leave types, the days are deducted at submission through the balance ledger with `BalanceLedgerSourceEnum::Mcp`, whose value is `mcp`. The saved-request event notifies approvers by email and Slack through the same listeners as a web submission. A user can withdraw only their own request, while it is pending or, once approved, before its start date. Withdrawal restores the days when they were deducted and sends the withdrawal notification.
 
 Submission applies the same rules as `checkSubmission()`. Date order and the server date window apply to every leave type. The window, defined by `Shared/Service/LeaveRequestSubmissionDateWindow`, runs from 1 January of the previous year through 31 December of the next year, based on the server clock. Notice, maximum days, workdays and balance checks apply only to balance-affecting types.
 
@@ -63,6 +63,7 @@ The server instructions explain the recommended sequence for checking leave, sub
 | `mcp.error.invalid_date` | `mcp` | `SubmitLeaveRequestTool` | A date is malformed, impossible or outside the parser's bounds |
 | `mcp.error.leave_request_not_found` | `mcp` | `McpToolErrorMapper` | A withdrawal target does not exist or is not owned by the caller |
 | `mcp.error.not_withdrawable` | `mcp` | `McpToolErrorMapper` | A withdrawal target is not pending or approved |
+| `mcp.error.already_started` | `mcp` | `McpToolErrorMapper` | A withdrawal target is approved and its start date is today or earlier |
 | `mcp.error.status_changed` | `mcp` | `McpToolErrorMapper` | The withdrawal lost a concurrent status transition |
 | Submission violation `messageKey()` | `validators` | `McpToolErrorMapper` | Submission fails a shared notice, date, workday or maximum-day rule |
 | `leave_request.validation.insufficient_balance` | `validators` | `McpToolErrorMapper` | A balance-affecting submission exceeds the user's balance |

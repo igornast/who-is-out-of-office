@@ -6,7 +6,7 @@ mcp:
             Who's OOO is a staff leave planner. Use this server for the signed-in user's own leave: remaining days, past and planned requests, requesting time off and withdrawing a request. It cannot see or change another person's leave, and it cannot approve or reject requests.
             To request leave: call list_leave_types to get the leave type id, call list_leave_requests to check for pending or approved requests on the same dates (the server does not reject overlaps), and call get_leave_balance if the leave type affects the balance. Confirm the leave type and dates with the user, then call submit_leave_request.
             To withdraw: call list_leave_requests to find the request id, confirm with the user which request it is, then call withdraw_leave_request.
-            There is no edit tool. To change dates or type, withdraw the request and submit a new one.
+            There is no edit tool. To change dates or type, withdraw the request and submit a new one. Approved leave can only be withdrawn before its start date.
             If a submit call fails without a clear reason, check list_leave_requests before trying again, so the same leave is not requested twice.
             Dates are calendar dates in YYYY-MM-DD format. Leave is requested in whole days.
     tool:
@@ -30,7 +30,7 @@ mcp:
                 endDate: "Last day of leave, inclusive, in YYYY-MM-DD format. Use the same value as startDate for a single day. Must not be before startDate and must fall in the same date range."
         withdraw_leave_request:
             title: "Withdraw a leave request"
-            description: "Withdraws one of the signed-in user's own requests that is pending or approved, and emails their manager if they have one. Deducted days are returned to the balance. This also works on approved leave, including dates already past, and it cannot be undone, so confirm the exact request with the user first. Rejected, cancelled and already withdrawn requests cannot be withdrawn. Returns the request with status withdrawn. Requires the leave:write scope."
+            description: "Withdraws one of the signed-in user's own requests that is pending or approved, and emails their manager if they have one. Deducted days are returned to the balance. Approved leave can only be withdrawn before its start date. A withdrawal cannot be undone, so confirm the exact request with the user first. Rejected, cancelled and already withdrawn requests cannot be withdrawn. Returns the request with status withdrawn. Requires the leave:write scope."
             input:
                 leaveRequestId: "UUID of the request, taken from the id field returned by list_leave_requests or submit_leave_request."
     error:
@@ -40,4 +40,5 @@ mcp:
         invalid_status: 'Unknown status "%status%". Use one of: %statuses%.'
         leave_request_not_found: "No leave request with this id belongs to you. Call list_leave_requests to get the current ids."
         not_withdrawable: "Only pending or approved requests can be withdrawn. Call list_leave_requests to check the status."
+        already_started: "Approved leave can only be withdrawn before its start date. Call list_leave_requests to check the dates."
         status_changed: "The request changed status while it was being withdrawn. Call list_leave_requests to see its current status before trying again."

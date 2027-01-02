@@ -62,6 +62,9 @@ class LeaveRequestActionController extends AbstractController
                     LeaveRequestWithdrawalViolationEnum::NotWithdrawable => new \DomainException(
                         $this->translator->trans('leave_request.action.error.only_pending_or_approved_withdraw', domain: 'admin'),
                     ),
+                    LeaveRequestWithdrawalViolationEnum::AlreadyStarted => new \DomainException(
+                        $this->translator->trans('leave_request.action.error.already_started', domain: 'admin'),
+                    ),
                     LeaveRequestWithdrawalViolationEnum::StatusChanged => new \DomainException(
                         $this->translator->trans('leave_request.action.error.status_changed', domain: 'admin'),
                     ),

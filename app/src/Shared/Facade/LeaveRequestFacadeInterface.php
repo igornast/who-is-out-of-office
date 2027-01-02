@@ -25,6 +25,8 @@ interface LeaveRequestFacadeInterface
 
     public function canDecide(UserDTO $user, LeaveRequestDTO $leaveRequest): bool;
 
+    public function canWithdraw(UserDTO $user, LeaveRequestDTO $leaveRequest): bool;
+
     public function getLeaveTypeById(string $id): ?LeaveRequestTypeDTO;
 
     public function updateAndRestoreBalanceIfNeeded(

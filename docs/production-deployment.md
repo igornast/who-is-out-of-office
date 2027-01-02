@@ -98,11 +98,12 @@ Once the proxy is in place, set `TRUSTED_PROXIES` in `app/.env.local` to the add
 connects from. Without it, Symfony ignores the `X-Forwarded-*` headers and treats every request
 as plain `http`. Session cookies then lose the `Secure` flag, and absolute URLs built during a
 request start with `http://`.
-OAuth token and revocation limits and password login throttling are per IP, so `TRUSTED_PROXIES` is
-required for them to see client addresses. Without it, every client shares the proxy's IP: 25 failed
-or refused attempts from any client block every password login through that proxy, and 5 failures
-for one email lock that user out, both for up to 15 minutes. Limiter state lives in the PHP
-container's filesystem and resets when that container is recreated.
+OAuth token and revocation limits, password login throttling and password reset requests (10 per
+hour) are per IP, so `TRUSTED_PROXIES` is required for them to see client addresses. Without it,
+every client shares the proxy's IP: 25 failed or refused attempts from any client block every
+password login through that proxy, and 5 failures for one email lock that user out, both for up to
+15 minutes. Limiter state lives in the PHP container's filesystem and resets when that container is
+recreated.
 
 ```dotenv
 # One or more comma-separated IPs or CIDRs, covering only the proxy itself.
@@ -385,10 +386,10 @@ the upload ends in a server error rather than a validation message. Smaller phot
 Because `composer.json` requires `ext-gd` and `ext-exif`, `composer install` fails on a host
 without them.
 
-Deactivated users can't log in, and an active session ends on the user's next request after
-deactivation. The `is_active` column was added without a backfill, so on older installs some
-people may still have it set to `0`. Before you upgrade, run this read-only query to list the
-accounts that will be locked out:
+Deactivated users can't log in, their calendar link stops working, and an active session ends on
+the user's next request after deactivation. The `is_active` column was added without a backfill, so
+on older installs some people may still have it set to `0`. Before you upgrade, run this read-only
+query to list the accounts that will be locked out:
 
 ```sql
 SELECT u.email, u.created_at

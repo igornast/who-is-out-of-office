@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Module\LeaveRequest\UseCase\Command;
 
 use App\Module\LeaveRequest\Repository\LeaveRequestRepositoryInterface;
+use App\Module\LeaveRequest\Service\LeaveRequestWithdrawalPolicy;
 use App\Shared\DTO\LeaveRequest\LeaveRequestDTO;
 use App\Shared\Enum\LeaveRequestStatusEnum;
 use App\Shared\Exception\LeaveRequestNotFoundException;
@@ -19,6 +20,7 @@ class WithdrawLeaveRequestCommandHandler
         private readonly LeaveRequestRepositoryInterface $leaveRequestRepository,
         private readonly UpdateLeaveRequestWithBalanceCommandHandler $updateLeaveRequestWithBalanceHandler,
         private readonly EmailFacadeInterface $emailFacade,
+        private readonly LeaveRequestWithdrawalPolicy $withdrawalPolicy,
     ) {
     }
 
@@ -29,12 +31,9 @@ class WithdrawLeaveRequestCommandHandler
             throw new LeaveRequestWithdrawalRejectedException(LeaveRequestWithdrawalViolationEnum::NotFound);
         }
 
-        if ($leaveRequest->user->id !== $command->actorUserId) {
-            throw new LeaveRequestWithdrawalRejectedException(LeaveRequestWithdrawalViolationEnum::NotOwner);
-        }
-
-        if (!in_array($leaveRequest->status, [LeaveRequestStatusEnum::Pending, LeaveRequestStatusEnum::Approved], true)) {
-            throw new LeaveRequestWithdrawalRejectedException(LeaveRequestWithdrawalViolationEnum::NotWithdrawable);
+        $violation = $this->withdrawalPolicy->violationFor($command->actorUserId, $leaveRequest);
+        if (null !== $violation) {
+            throw new LeaveRequestWithdrawalRejectedException($violation);
         }
 
         $leaveRequest->status = LeaveRequestStatusEnum::Withdrawn;

@@ -183,6 +183,7 @@ leave_request:
             access_denied: Access denied.
             status_changed: The leave request status was already changed.
             only_pending_or_approved_withdraw: 'Only pending or approved requests can be withdrawn.'
+            already_started: Approved leave can only be withdrawn before its start date.
             only_pending_approve: Only pending requests can be approved.
             only_pending_reject: Only pending requests can be rejected.
     new:

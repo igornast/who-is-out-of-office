@@ -33,7 +33,7 @@ class CalendarExportController extends AbstractController
     {
         $userDTO = $this->userFacade->getUser($userId);
 
-        if (null === $userDTO || !$this->calendarRequestVerifier->isValid($userDTO, $secret)) {
+        if (null === $userDTO || !$userDTO->isActive || !$this->calendarRequestVerifier->isValid($userDTO, $secret)) {
             return new JsonResponse(null, Response::HTTP_FORBIDDEN);
         }
 

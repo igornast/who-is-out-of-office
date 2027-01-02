@@ -15,6 +15,7 @@ Full reference: `app/src/Module/Mcp/README.md`. OAuth side: `app/src/Module/OAut
 
 - The user comes only from the bearer token, through `McpPrincipalProvider`. Never read a user id, email or other user selector from tool input.
 - Leave writes go only through `LeaveRequestFacadeInterface::submit()` and `withdraw()`. No tool approves or rejects a request. The commands pass `source: BalanceLedgerSourceEnum::Mcp`, and a tool never changes the balance any other way.
+- Approved leave can be withdrawn only before its start date. The rule is `LeaveRequestWithdrawalPolicy` in the LeaveRequest module, applied inside `withdraw()`, so a tool never checks dates itself.
 - The module reaches other modules only through `Shared/Facade/*Interface` (`OAuthFacadeInterface`, `LeaveRequestFacadeInterface`, `UserFacadeInterface`). `tests/Architecture/ModuleDependenciesTest.php` fails the build otherwise.
 - Scope is checked twice: `McpScopeGuard` rejects `tools/call` with `403 insufficient_scope` before the server is built, and every tool calls `McpToolAccessPolicy::assertCanCall($principal, $this)` itself. Keep both.
 - The server is stateless: `McpServerFactory` never calls `setSession()`, so there is no `Mcp-Session-Id`.

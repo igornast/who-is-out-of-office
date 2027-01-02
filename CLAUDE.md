@@ -207,6 +207,7 @@ The OAuth namespace is configured as `@AppOAuth` and points to `src/Module/OAuth
 - Secured with hash-based verification
 - Accessible via `/api/calendar/{userId}/{hash}.ics`
 - `SecretConfigurationSubscriber` logs a warning on every console command in prod when `ICAL_SECRET` is shorter than 32 characters. It never throws: rotating the secret invalidates every existing calendar subscription URL, so that is left to the operator. Note that prod monolog is `fingers_crossed` with `action_level: error` and no `passthru_level`, so this warning is buffered and surfaces only if an error occurs in the same process — deliberate, to avoid nagging existing installs.
+- The feed of an inactive user answers 403, the same as a wrong link. Deactivation leaves `icalHashSalt` alone, so the same URL works again after reactivation.
 
 #### Inactive User Blocking
 - `UserChecker` (`Infrastructure/Security/UserChecker.php`) always rejects login for `isActive=false` users, and `InactiveUserSessionListener` logs out a session whose user became inactive
@@ -218,6 +219,10 @@ The OAuth namespace is configured as `@AppOAuth` and points to `src/Module/OAuth
 - Limiter state lives in `cache.rate_limiter`, the filesystem-backed `cache.app` pool shared by all PHP-FPM workers in the single PHP container. Only failed or refused attempts consume tokens; a successful password sign-in clears the username+IP bucket. Messages are in `translations/security.en.yaml`
 - The 2FA check uses the same buckets. Five wrong codes also block the password step for that email and IP, count toward the per-IP limit, and a throttled 2FA check still displays "invalid code"
 - `reset-test-db` clears the limiter pool before each test run. `just pest-file` and IDE test runs skip that reset, so repeated runs within 15 minutes can trip the limiter; run `just db-reset-test` first
+
+#### Password Reset Limits
+- `PasswordResetRequestController` consumes `password_reset_request_ip` (10 per hour) and then `password_reset_request_email` (3 per hour). Over the limit the answer is the same, but no token is created and no mail is sent
+- The admin "Reset Password" action isn't limited, so keep the limiters out of `createPasswordResetToken()`
 
 ## Testing Standards
 

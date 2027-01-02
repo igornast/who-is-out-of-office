@@ -10,6 +10,7 @@ beforeEach(function (): void {
     $this->entityManager = $kernel->getContainer()
         ->get('doctrine')
         ->getManager();
+    static::getContainer()->get('cache.rate_limiter')->clear();
 });
 
 it('displays the password reset request form', function (): void {
@@ -44,6 +45,11 @@ it('submits email and shows success flash message', function (): void {
 });
 
 it('creates a password reset token in the database after request', function (): void {
+    $this->entityManager->getConnection()->executeStatement(
+        'DELETE FROM password_reset_token WHERE user_id = (SELECT id FROM user WHERE email = ?)',
+        ['admin@whoisooo.app'],
+    );
+
     $client = createPantherClient();
     $client->request('GET', '/password-reset/request');
 

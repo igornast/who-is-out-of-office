@@ -318,6 +318,23 @@ it('withdraws the caller\'s pending request and restores the balance', function 
         ->and((int) $connection->fetchOne('SELECT current_leave_balance FROM user WHERE email = ?', ['user@whoisooo.app']))->toBe($before);
 });
 
+it('keeps the caller\'s approved request once it has started', function (): void {
+    $connection = self::getContainer()->get(Connection::class);
+    $before = (int) $connection->fetchOne('SELECT current_leave_balance FROM user WHERE email = ?', ['user@whoisooo.app']);
+    $token = mintMcpAccessToken('user@whoisooo.app');
+    $submitted = mcpToolResult(mcpPost(static::createClient(), $token, ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call', 'params' => ['name' => 'submit_leave_request', 'arguments' => ['leaveTypeId' => mcpLeaveTypeId($connection), 'startDate' => mcpWeekday(40), 'endDate' => mcpWeekday(40)]]]));
+    $id = (string) ($submitted['id'] ?? '');
+    mcpTrackLeaveRequest($connection, $id, $before);
+    $connection->executeStatement('UPDATE leave_request SET status = ?, start_date = ? WHERE id = ?', ['approved', new DateTimeImmutable('today')->format('Y-m-d H:i:s'), $id]);
+
+    $body = mcpPost(static::createClient(), $token, ['jsonrpc' => '2.0', 'id' => 2, 'method' => 'tools/call', 'params' => ['name' => 'withdraw_leave_request', 'arguments' => ['leaveRequestId' => $id]]]);
+
+    expect(mcpToolResult($body)['isError'] ?? false)->toBeTrue()
+        ->and($body['result']['content'][0]['text'] ?? null)->toBe('Approved leave can only be withdrawn before its start date. Call list_leave_requests to check the dates.')
+        ->and($connection->fetchOne('SELECT status FROM leave_request WHERE id = ?', [$id]))->toBe('approved')
+        ->and((int) $connection->fetchOne('SELECT current_leave_balance FROM user WHERE email = ?', ['user@whoisooo.app']))->toBe($before - $submitted['workDays']);
+});
+
 it('runs a tools/call in the 2026-07-28 era', function (): void {
     $client = static::createClient();
     $body = mcpPost($client, mintMcpAccessToken('user@whoisooo.app'), ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call', 'params' => ['name' => 'list_leave_types', 'arguments' => new stdClass(), '_meta' => ['io.modelcontextprotocol/protocolVersion' => '2026-07-28', 'io.modelcontextprotocol/clientCapabilities' => new stdClass()]]], ['HTTP_MCP_PROTOCOL_VERSION' => '2026-07-28', 'HTTP_MCP_METHOD' => 'tools/call', 'HTTP_MCP_NAME' => 'list_leave_types']);

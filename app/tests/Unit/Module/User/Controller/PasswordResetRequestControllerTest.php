@@ -17,8 +17,18 @@ use Symfony\Component\HttpFoundation\Session\Flash\FlashBagInterface;
 use Symfony\Component\HttpFoundation\Session\Session;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Exception\HandlerFailedException;
+use Symfony\Component\RateLimiter\RateLimiterFactory;
+use Symfony\Component\RateLimiter\Storage\InMemoryStorage;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
+
+function makePasswordResetLimiter(string $id, int $limit): RateLimiterFactory
+{
+    return new RateLimiterFactory(
+        ['id' => $id, 'policy' => 'fixed_window', 'limit' => $limit, 'interval' => '1 hour'],
+        new InMemoryStorage(),
+    );
+}
 
 beforeEach(function (): void {
     $this->userFacade = mock(UserFacadeInterface::class);
@@ -71,6 +81,8 @@ beforeEach(function (): void {
         emailFacade: $this->emailFacade,
         translator: $this->translator,
         logger: $this->logger,
+        emailLimiter: makePasswordResetLimiter('email', 2),
+        ipLimiter: makePasswordResetLimiter('ip', 3),
     );
     $this->controller->setContainer($container);
 });
@@ -150,4 +162,42 @@ it('logs error and still redirects when email dispatch throws', function (): voi
     $response = ($this->controller)(Request::create('/password-reset/request', 'POST'));
 
     expect($response->getStatusCode())->toBe(302);
+});
+
+it('creates no token and still redirects once the limit for an address is reached', function (): void {
+    $emails = ['user@example.com', 'User@Example.com', 'USER@example.com'];
+    $this->form->allows('handleRequest')->andReturnUsing(function () use (&$emails) {
+        $this->capturedDto->email = array_shift($emails);
+
+        return $this->form;
+    });
+    $this->form->allows('isSubmitted')->andReturn(true);
+    $this->form->allows('isValid')->andReturn(true);
+    $this->userFacade->expects('createPasswordResetToken')->twice()->andReturn('reset-token-abc');
+    $this->emailFacade->expects('sendPasswordResetEmail')->twice();
+
+    foreach (range(1, 3) as $ignored) {
+        $response = ($this->controller)(Request::create('/password-reset/request', 'POST'));
+
+        expect($response->getStatusCode())->toBe(302);
+    }
+});
+
+it('creates no token and still redirects once the limit for an IP address is reached', function (): void {
+    $emails = ['one@example.com', 'two@example.com', 'three@example.com', 'four@example.com'];
+    $this->form->allows('handleRequest')->andReturnUsing(function () use (&$emails) {
+        $this->capturedDto->email = array_shift($emails);
+
+        return $this->form;
+    });
+    $this->form->allows('isSubmitted')->andReturn(true);
+    $this->form->allows('isValid')->andReturn(true);
+    $this->userFacade->expects('createPasswordResetToken')->times(3)->andReturn(null);
+    $this->emailFacade->expects('sendPasswordResetEmail')->never();
+
+    foreach (range(1, 4) as $ignored) {
+        $response = ($this->controller)(Request::create('/password-reset/request', 'POST'));
+
+        expect($response->getStatusCode())->toBe(302);
+    }
 });
