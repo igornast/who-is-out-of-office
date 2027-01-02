@@ -6,6 +6,7 @@ use App\Infrastructure\Slack\DTO\LeaveRequestSlackNotificationDTO;
 use App\Infrastructure\Slack\Repository\LeaveRequestSlackNotificationRepositoryInterface;
 use App\Infrastructure\Slack\UseCase\Command\UpdateAutoApprovedSlackNotificationCommandHandler;
 use App\Tests\_fixtures\Shared\DTO\LeaveRequest\LeaveRequestDTOFixture;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\Notifier\Bridge\Slack\UpdateMessageSlackOptions;
 use Symfony\Component\Notifier\ChatterInterface;
 use Symfony\Component\Notifier\Message\ChatMessage;
@@ -15,11 +16,13 @@ beforeEach(function (): void {
     $this->slackNotificationRepository = mock(LeaveRequestSlackNotificationRepositoryInterface::class);
     $this->chatter = mock(ChatterInterface::class);
     $this->urlGenerator = mock(UrlGeneratorInterface::class);
+    $this->logger = mock(LoggerInterface::class);
 
     $this->handler = new UpdateAutoApprovedSlackNotificationCommandHandler(
         slackNotificationRepository: $this->slackNotificationRepository,
         chatter: $this->chatter,
         urlGenerator: $this->urlGenerator,
+        logger: $this->logger,
     );
 });
 
@@ -85,6 +88,26 @@ it('does not update when no notification record exists', function () {
     $this->chatter
         ->expects('send')
         ->never();
+
+    $this->handler->handle($leaveRequestDTO);
+});
+
+it('logs and swallows a failed update', function (): void {
+    $leaveRequestDTO = LeaveRequestDTOFixture::create();
+
+    $this->slackNotificationRepository
+        ->expects('findByLeaveRequestId')
+        ->andReturn(new LeaveRequestSlackNotificationDTO(channelId: 'C1234567890', messageTs: '1234567890.123456'));
+    $this->urlGenerator->expects('generate')->andReturn('https://example.com/request');
+    $this->chatter->expects('send')->andThrow(new RuntimeException('Slack is down.'));
+
+    $this->logger
+        ->expects('error')
+        ->once()
+        ->with('[SLACK][AUTO-APPROVE]: Failed to update the leave request message.', [
+            'leave_request_id' => $leaveRequestDTO->id->toString(),
+            'exception' => 'Slack is down.',
+        ]);
 
     $this->handler->handle($leaveRequestDTO);
 });

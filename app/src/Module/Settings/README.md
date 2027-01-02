@@ -25,7 +25,7 @@ Settings/
 **Shared components:**
 - `Shared/Enum/AppSettingsEnum.php` - Setting key definitions
 - `Shared/DTO/Settings/AppSettingsDTO.php` - Data transfer object
-- `Shared/Facade/SettingsFacadeInterface.php` - Facade interface
+- `Shared/Facade/AppSettingsFacadeInterface.php` - Facade interface
 
 **Admin UI:**
 - `Module/Admin/Controller/AppSettingsController.php` - Settings controller
@@ -123,13 +123,13 @@ Administrators can manage settings through the UI:
 
 ### Via Code
 
-Access settings through the `SettingsFacadeInterface`:
+Access settings through the `AppSettingsFacadeInterface`:
 
 ```php
-use App\Shared\Facade\SettingsFacadeInterface;
+use App\Shared\Facade\AppSettingsFacadeInterface;
 
 public function __construct(
-    private readonly SettingsFacadeInterface $appSettingsFacade,
+    private readonly AppSettingsFacadeInterface $appSettingsFacade,
 ) {}
 
 public function someMethod(): void
@@ -275,9 +275,9 @@ public function toArray(): array
 If you want a dedicated method for your setting, add it to the interface and implementation:
 
 ```php
-// app/src/Shared/Facade/SettingsFacadeInterface.php
+// app/src/Shared/Facade/AppSettingsFacadeInterface.php
 
-interface SettingsFacadeInterface
+interface AppSettingsFacadeInterface
 {
     public function isAutoApprove(): bool;
     public function autoApproveDelay(): int;

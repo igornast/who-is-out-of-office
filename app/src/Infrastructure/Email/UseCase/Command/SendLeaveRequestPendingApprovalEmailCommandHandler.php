@@ -48,7 +48,7 @@ class SendLeaveRequestPendingApprovalEmailCommandHandler
         $employeeInitials = mb_strtoupper(mb_substr($leaveRequestDTO->user->firstName, 0, 1).mb_substr($leaveRequestDTO->user->lastName, 0, 1));
 
         $requestUrl = $this->urlGenerator->generate(
-            'app_dashboard_app_leave_request_detail',
+            'app_dashboard_app_team_leave_requests_detail',
             ['entityId' => $leaveRequestDTO->id->toString()],
             UrlGeneratorInterface::ABSOLUTE_URL,
         );
